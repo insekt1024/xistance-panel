@@ -175,10 +175,15 @@ for (const target of TARGETS) {
   // reports that it worked.
   {
     const broken = "/opt/xistance/releases/v-drill-broken";
-    const good = "/opt/xistance/current";
+    // `cp -a` on /opt/xistance/current copies the SYMLINK, not the tree: the
+    // later mv/stub then rewrite the REAL release's server.js and `rm -rf`
+    // removes only the link, leaving the shipping release broken with a
+    // 37-byte stub and no healthy second release left to drill against.
+    // Resolve the link first so the copy is an independent tree.
+    const good = '$(readlink -f /opt/xistance/current)';
     sh(
       target,
-      `rm -rf ${broken}; cp -a ${good} ${broken} && ` +
+      `rm -rf ${broken}; cp -a ${good} ${broken} && [ ! -L ${broken} ] && ` +
         `mv ${broken}/apps/web/server.js ${broken}/apps/web/server.js.bak && ` +
         `printf '#!/usr/bin/env node\nprocess.exit(1);\n' > ${broken}/apps/web/server.js && ` +
         `chmod +x ${broken}/apps/web/server.js`,

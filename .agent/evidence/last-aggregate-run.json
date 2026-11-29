@@ -1,10 +1,10 @@
 {
   "verdict": "PASS",
-  "passed": 77,
-  "total": 77,
-  "seconds": 808.9,
-  "recordedAt": "2026-10-04T22:25:21.566Z",
-  "head": "d0c0ef9e603728a35d9a001a5619d8ff330c8de4",
+  "passed": 83,
+  "total": 83,
+  "seconds": 755.1,
+  "recordedAt": "2026-11-28T19:14:56.406Z",
+  "head": "b0894dfdfd37ab8ae4da2c5043501fa495f7edb1",
   "failures": [],
   "failureDetail": [],
   "skipped": [],
@@ -203,6 +203,18 @@
       "code": 0
     },
     {
+      "label": "test-real-icmp-tunnel.sh",
+      "code": 0
+    },
+    {
+      "label": "test-icmp-systemd-unit.sh",
+      "code": 0
+    },
+    {
+      "label": "test-real-icmp-modes.sh",
+      "code": 0
+    },
+    {
       "label": "test-real-binary-evidence.ts",
       "code": 0
     },
@@ -216,6 +228,14 @@
     },
     {
       "label": "test-gost.ts",
+      "code": 0
+    },
+    {
+      "label": "test-icmp.ts",
+      "code": 0
+    },
+    {
+      "label": "test-icmp-wizard-contract.ts",
       "code": 0
     },
     {
@@ -272,6 +292,10 @@
     },
     {
       "label": "test-port-allocation.ts",
+      "code": 0
+    },
+    {
+      "label": "test-boot-rehydrate.ts",
       "code": 0
     },
     {

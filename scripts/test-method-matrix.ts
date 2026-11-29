@@ -84,7 +84,7 @@ const CONFIGS: Record<string, { config: unknown; metadataOnly?: boolean }> = {
       method: TunnelMethod.ICMP,
       // TCP forward to a service behind the Foreign node. The key is required
       // and range-checked; the target pair is required unless sock5.
-      icmp: { targetHost: "203.0.113.10", targetPort: 22, protocol: "tcp", listenAddr: ":1080", key: 123456 },
+      icmp: { targetHost: "203.0.113.10", targetPort: 22, protocol: "tcp", listenAddr: ":1080", key: 123456, password: "matrix-shared-key-2026" },
     },
   },
   SSH: {

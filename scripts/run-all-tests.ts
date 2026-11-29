@@ -278,6 +278,10 @@ const SUITES: Suite[] = [
   TS("test-disposal-cleanup.ts"),
   TS("test-forward-reconcile.ts"),
   TS("test-port-allocation.ts"),
+  // Boot rehydration is what a restart does to every tunnel. It existed on
+  // disk, ran green, and was in no gate -- a suite nobody runs is a suite that
+  // catches nothing.
+  TS("test-boot-rehydrate.ts"),
 
   // CI already runs this one as a named step; it is registered here too so the
   // aggregate list is the whole story rather than "most of it".
