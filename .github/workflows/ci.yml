@@ -20,7 +20,10 @@ env:
 jobs:
   verify:
     name: Lint · Typecheck · Version · Tests
-    runs-on: ubuntu-latest
+    # Pinned off ubuntu-latest: GitHub moved that label to 26.04, which the
+    # installer's OS gate refuses ("Unsupported Ubuntu release: 26.04"), so the
+    # CLI regression suite never reached its checksum assertions and failed.
+    runs-on: ubuntu-24.04
     # Raised from 20: this job now builds two systemd base images, installs the
     # release onto four containers, and runs the real browser measurement
     # (157s on its own). 20 minutes was already close before any of that.
