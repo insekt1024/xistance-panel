@@ -213,7 +213,7 @@ export const FrpProxySchema = z.object({
       compression: z.boolean().default(true),
       bandwidthLimit: z.string().optional(),
     })
-    .default({}),
+    .default({ encryption: true, compression: true }),
   // STCP/XTCP: visitors must share the secret and reference serverName
   secretKey: z.string().optional(),
   serverName: z.string().optional(),
@@ -245,7 +245,7 @@ export const FrpServerConfigSchema = z.object({
       user: z.string().optional(),
       password: z.string().optional(),
     })
-    .default({}),
+    .default({ enabled: false }),
   allowPorts: z.array(z.string()).optional(),
 });
 export type FrpServerConfig = z.infer<typeof FrpServerConfigSchema>;
@@ -274,7 +274,7 @@ export const FrpConfigSchema = z.object({
       user: z.string().optional(),
       password: z.string().optional(),
     })
-    .default({}),
+    .default({ enabled: false }),
   proxies: z.array(FrpProxySchema).min(1),
   allowPorts: z.array(z.string()).optional(),
 });

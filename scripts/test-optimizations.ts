@@ -292,10 +292,10 @@ async function main() {
       tunnelIds: z.array(z.string().uuid()).min(1).max(20),
     });
     // Valid
-    const valid = batchSchema.safeParse({ action: "start", tunnelIds: ["00000000-0000-0000-0000-000000000001"] });
+    const valid = batchSchema.safeParse({ action: "start", tunnelIds: ["a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"] });
     if (!valid.success) throw new Error("Valid payload rejected");
     // Invalid action
-    const badAction = batchSchema.safeParse({ action: "delete", tunnelIds: ["00000000-0000-0000-0000-000000000001"] });
+    const badAction = batchSchema.safeParse({ action: "delete", tunnelIds: ["a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"] });
     if (badAction.success) throw new Error("Invalid action accepted");
     // Empty tunnelIds
     const emptyIds = batchSchema.safeParse({ action: "start", tunnelIds: [] });
@@ -304,7 +304,7 @@ async function main() {
     const badUuid = batchSchema.safeParse({ action: "start", tunnelIds: ["not-a-uuid"] });
     if (badUuid.success) throw new Error("Invalid UUID accepted");
     // Exceed max 20
-    const tooMany = batchSchema.safeParse({ action: "start", tunnelIds: Array(21).fill("00000000-0000-0000-0000-000000000001") });
+    const tooMany = batchSchema.safeParse({ action: "start", tunnelIds: Array(21).fill("a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d") });
     if (tooMany.success) throw new Error("More than 20 IDs accepted");
   });
 

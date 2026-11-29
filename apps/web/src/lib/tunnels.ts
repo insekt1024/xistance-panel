@@ -71,12 +71,12 @@ export function loadTunnelConfig(
  */
 function describeIssue(issue: ZodIssue | undefined): string {
   if (!issue) return "is not valid";
-  if (issue.code === "invalid_type" && issue.received === "undefined") return "is missing";
+  if (issue.code === "invalid_type" && issue.input === undefined) return "is missing";
   if (issue.code === "unrecognized_keys") return "has fields this version no longer accepts";
   if (issue.code === "too_small" && /at least 1 character/.test(issue.message ?? "")) {
     return "is empty";
   }
-  if (issue.code === "custom" || issue.code === "invalid_string" || /must not|must be/.test(issue.message ?? "")) {
+  if (issue.code === "custom" || issue.code === "invalid_format" || /must not|must be/.test(issue.message ?? "")) {
     return "has a value this version does not accept";
   }
   return "is not valid";
