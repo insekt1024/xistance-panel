@@ -1,12 +1,50 @@
 {
-  "verdict": "PASS",
-  "passed": 83,
+  "verdict": "FAIL",
+  "passed": 79,
   "total": 83,
-  "seconds": 755.1,
-  "recordedAt": "2026-11-28T19:14:56.406Z",
-  "head": "b0894dfdfd37ab8ae4da2c5043501fa495f7edb1",
-  "failures": [],
-  "failureDetail": [],
+  "seconds": 813.9,
+  "recordedAt": "2026-11-29T03:58:42.776Z",
+  "head": "5dfb2d07ce875b1e9c7f3d4678592701de3fe952",
+  "failures": [
+    "test-real-archive-verify.ts (exit 1)",
+    "test-embedded-manifest-provenance.ts (exit 1)",
+    "test-target-runs-shipped-payload.ts (exit 1)",
+    "test-rollback-drill.ts (exit 1)"
+  ],
+  "failureDetail": [
+    {
+      "suite": "test-real-archive-verify.ts",
+      "exit": 1,
+      "lines": [
+        "  FAIL arm64: a staged archive, sidecar and manifest exist"
+      ]
+    },
+    {
+      "suite": "test-embedded-manifest-provenance.ts",
+      "exit": 1,
+      "lines": [
+        "  FAIL arm64: archive and embedded manifest are present"
+      ]
+    },
+    {
+      "suite": "test-target-runs-shipped-payload.ts",
+      "exit": 1,
+      "lines": [
+        "  FAIL xtinst: every installed file matches the shipped tree",
+        "  FAIL xtinst: the embedded manifest digest is the shipped digest",
+        "  FAIL xt24: every installed file matches the shipped tree",
+        "  FAIL xt24: the embedded manifest digest is the shipped digest"
+      ]
+    },
+    {
+      "suite": "test-rollback-drill.ts",
+      "exit": 1,
+      "lines": [
+        "  FAIL xtinst: the release that ships is present on the target",
+        "  FAIL xt24: the release that ships is present on the target"
+      ]
+    }
+  ],
   "skipped": [],
   "blocked": [],
   "suites": [
@@ -104,7 +142,7 @@
     },
     {
       "label": "test-real-archive-verify.ts",
-      "code": 0
+      "code": 1
     },
     {
       "label": "test-partial-extraction-safety.ts",
@@ -112,15 +150,15 @@
     },
     {
       "label": "test-embedded-manifest-provenance.ts",
-      "code": 0
+      "code": 1
     },
     {
       "label": "test-target-runs-shipped-payload.ts",
-      "code": 0
+      "code": 1
     },
     {
       "label": "test-rollback-drill.ts",
-      "code": 0
+      "code": 1
     },
     {
       "label": "test-rewrite-build-paths.ts",

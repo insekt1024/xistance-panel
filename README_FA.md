@@ -55,16 +55,16 @@
 
 ## نسخهٔ فعلی
 
-**v1.3.7** — <https://github.com/insekt1024/xistance-panel/releases/tag/v1.3.7>
+**v1.3.8** — <https://github.com/insekt1024/xistance-panel/releases/tag/v1.3.8>
 
-منتشرشده در ۲۰۲۶-۱۰-۰۵ با ۱۱ فایل: یک آرشیو برای هر معماری، فایل `.sha256` برای
+منتشرشده با ۸ فایل: یک آرشیو برای هر معماری، فایل `.sha256` برای
 هر کدام، نصب‌کننده، دو کتابخانهٔ کمکی آن (`release-layout.sh` و `service-unit.sh`)
 همراه با sidecar، و `release-manifest.json`.
 
 پیش از نصب، مطمئن شوید همان چیزی را می‌گیرید که انتظار دارید:
 
 ```bash
-curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.3.7/release-manifest.json
+curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.3.8/release-manifest.json
 cat release-manifest.json
 ```
 
@@ -75,7 +75,29 @@ cat release-manifest.json
 آرتیفکت `arm64` روی یک رانر بومی `arm64` ساخته می‌شود — نه کراس‌کامپایل و نه
 شبیه‌سازی.
 
-### تغییرات KEEPMARKERZZv1.3.7
+### تغییرات v1.3.8
+
+**آزمایش بازگشت به نسخهٔ قبل، دیگر روی خودش بازگشت نمی‌کند.** این آزمایش
+نسخهٔ قبلی را جای نسخهٔ فعال کپی می‌کرد، ولی هنگام کپی symlink مربوط به
+`/opt/xistance/current` را دنبال می‌کرد — پس کپیِ همان درختِ در حال اجرا را
+اثبات می‌کرد، نه بازگرداندن نسخهٔ پیش از آن. اکنون پوشهٔ واقعی نسخه کپی
+می‌شود.
+
+**مانیفست نسخه از نو ساخته می‌شود، ارث نمی‌رسد.** `release-manifest.json`
+نام کامیت پیشین را نگه می‌داشت و هر بررسی‌ای که آن را می‌خواند با خودش
+هم‌خوان بود — و همین دلیل بقای مقدار کهنه بود. مانیفست اکنون از درختی که
+واقعاً منتشر می‌شود بازساخته می‌شود و دو سوئیتی که آن را گیت می‌کردند در اجرای
+کلی ثبت شدند تا دیگر بی‌اجرا نمانند.
+
+**ناهم‌خوانی مستندات، رفع شد.** README تاریخ انتشار و تعداد فایلی را ادعا
+می‌کرد که به هیچ نسخهٔ واقعی تعلق نداشت، و یک سرتیتر تغییرات به‌صورت
+`KEEPMARKERZZ` نمایش داده می‌شد. دستورهای نصب اکنون تگ همین درخت را پین
+می‌کنند.
+
+**دوازده نقص رابط و تجربهٔ کاربری در پنل وب**؛ از کنترل‌های بی‌اثر تا حالتی
+که موفقیت را بدون انجام کار گزارش می‌کرد.
+
+### تغییرات v1.3.7
 
 **ICMP اکنون یک روش تونل است.** وقتی پورت‌های معمولی فیلتر می‌شوند، ترافیک
 می‌تواند داخل بسته‌های echo پروتکل ICMP بین دو گرهٔ شما جابه‌جا شود، با
@@ -128,21 +150,21 @@ TCP یا UDP، پروکسی SOCKS5 که به هر هدفی که سرور بتو�
 ### پیشنهادی — بدون بیلد، با آرتیفکت آماده
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.7/scripts/release-install.sh \
+curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.8/scripts/release-install.sh \
   -o /tmp/xistance-release-install.sh
-curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.7/scripts/lib/release-layout.sh \
+curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.8/scripts/lib/release-layout.sh \
   -o /tmp/release-layout.sh
-curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.7/scripts/lib/service-unit.sh \
+curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.8/scripts/lib/service-unit.sh \
   -o /tmp/service-unit.sh
-sudo bash /tmp/xistance-release-install.sh --version v1.3.7
+sudo bash /tmp/xistance-release-install.sh --version v1.3.8
 ```
 
 نسخه **عمداً پین شده** — حالت `latest` وجود ندارد، پس همین دستور همیشه
 همان نسخه را نصب می‌کند. معماری `amd64` و `arm64` خودکار تشخیص داده می‌شود.
 
-> **منبع هر فایل مهم است.** دستورهای بالا از تگ **`v1.3.7`** فایل می‌گیرند و تگ
+> **منبع هر فایل مهم است.** دستورهای بالا از تگ **`v1.3.8`** فایل می‌گیرند و تگ
 > تغییرناپذیر است — یعنی نصب‌کننده‌ای که از آنجا می‌گیرید دقیقاً همان است که همراه
-> آرشیوهای `v1.3.7` منتشر شد. نصب‌کنندهٔ پیوست‌شده به [نسخهٔ انتشار](https://github.com/insekt1024/xistance-panel/releases/tag/v1.3.7)
+> آرشیوهای `v1.3.8` منتشر شد. نصب‌کنندهٔ پیوست‌شده به [نسخهٔ انتشار](https://github.com/insekt1024/xistance-panel/releases/tag/v1.3.8)
 > ممکن است اصلاحی جدیدتر روی همان تگ داشته باشد. هر دو با یک هش آرشیو راستی‌آزمایی
 > می‌شوند؛ اگر جدیدترین نصب‌کننده را می‌خواهید دانلود از نسخهٔ انتشار، و اگر
 > دقیقاً همان بایت‌های بازبینی‌شده و منتشرشده را می‌خواهید، از تگ بگیرید.
@@ -150,15 +172,15 @@ sudo bash /tmp/xistance-release-install.sh --version v1.3.7
 > برای گرفتن مستقیم فایل نسخهٔ انتشار (که معمولاً همین را می‌خواهید):
 >
 > ```bash
-> curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.3.7/release-install.sh
-> sudo bash release-install.sh --version v1.3.7
+> curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.3.8/release-install.sh
+> sudo bash release-install.sh --version v1.3.8
 > ```
 
 گزینه‌های پرکاربرد:
 
 | گزینه | کارش |
 | --- | --- |
-| `--version <TAG>` | **اجباری.** تگ دقیق نسخه، مثلاً `v1.3.7`. |
+| `--version <TAG>` | **اجباری.** تگ دقیق نسخه، مثلاً `v1.3.8`. |
 | `--arch <ARCH>` | تشخیص معماری را دستی تعیین کنید (`amd64` یا `arm64`). |
 | `--archive <FILE>` | نصب یک آرتیفکت از پیش دانلودشده به‌جای دانلود. فایل `.sha256` باید کنارش باشد. مناسب شبکه‌های بدون اینترنت. |
 | `--install-dir <DIR>` | ریشهٔ نسخه‌ها (پیش‌فرض `/opt/xistance`). |
@@ -169,7 +191,7 @@ sudo bash /tmp/xistance-release-install.sh --version v1.3.7
 برای دیدن طرح کار بدون اجرا:
 
 ```bash
-sudo bash /tmp/xistance-release-install.sh --version v1.3.7 --dry-run
+sudo bash /tmp/xistance-release-install.sh --version v1.3.8 --dry-run
 ```
 
 ### نصب‌کننده دقیقاً چه می‌کند
@@ -218,7 +240,7 @@ curl -s http://127.0.0.1:8080/api/health
 برای رفتن به نسخهٔ جدیدتر، همان نصب‌کننده را با **تگ جدید** اجرا کنید:
 
 ```bash
-sudo bash /tmp/xistance-release-install.sh --version v1.3.7
+sudo bash /tmp/xistance-release-install.sh --version v1.3.8
 ```
 
 هیچ `latest` شناوری وجود ندارد: همیشه دقیقاً همان نسخه‌ای را که می‌خواهید
@@ -275,7 +297,7 @@ sha256sum --check xistance-panel-v<version>-<arch>.tar.gz.sha256
 می‌توانید آرتیفکت را پیش از نصب، بدون استقرار آن، راستی‌آزمایی کنید:
 
 ```bash
-npx tsx scripts/verify-artifact.ts xistance-panel-v1.3.7-amd64.tar.gz
+npx tsx scripts/verify-artifact.ts xistance-panel-v1.3.8-amd64.tar.gz
 ```
 
 این دستور checksum، مانیفست و ساختار آرشیو را بررسی می‌کند و مسیرهای مطلق،

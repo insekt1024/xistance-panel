@@ -13,7 +13,13 @@ import fs from "node:fs";
 import path from "node:path";
 
 const REPO = path.resolve(import.meta.dirname, "..");
-const VERSION = process.env.XT_VERSION ?? "1.2.0";
+// The fallback used to be the literal "1.2.0", so a stager run that forgot
+// XT_VERSION labelled an otherwise-current tree as 1.2.0 -- and every downstream
+// digest agrees with the manifest it just wrote, so nothing else could catch it.
+// Reading package.json makes the default track the bump instead of going stale.
+const VERSION =
+  process.env.XT_VERSION ??
+  (JSON.parse(fs.readFileSync(path.join(REPO, "package.json"), "utf8")) as { version: string }).version;
 const ARCH = "arm64";
 
 const standaloneRoot = path.join(REPO, "dist", "arm64-stage");

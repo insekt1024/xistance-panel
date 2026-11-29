@@ -186,12 +186,17 @@ if (readinessFindings > 0) {
   console.log("  uncommitted, and is a PRE-TAG precondition, not a product defect.");
   console.log("  ════════════════════════════════════════════════════════════");
 }
-// The installer fetches scripts/lib/{release-layout,service-unit}.sh from the
-// RELEASE TAG when they are not staged beside it. So an uncommitted fix to those
-// two files ships nothing: a real install curls the tagged copy, not the working
-// tree. This is the same pre-tag precondition as the version bump, applied to
-// the files that are literally downloaded at install time.
+
+// Pre-release preconditions that are not product defects. Each one prints a
+// banner, counts as a readiness finding, and is asserted by a hard check, so a
+// banner can never print without a matching FAIL line. They all live in this one
+// block so the banner logic is written once and stays in step with the checks.
 {
+  // The installer fetches scripts/lib/{release-layout,service-unit}.sh from the
+  // RELEASE TAG when they are not staged beside it. So an uncommitted fix to those
+  // two files ships nothing: a real install curls the tagged copy, not the working
+  // tree. This is the same pre-tag precondition as the version bump, applied to
+  // the files that are literally downloaded at install time.
   const LIB_FILES = ["scripts/lib/release-layout.sh", "scripts/lib/service-unit.sh"];
   const uncommitted: string[] = [];
   const untracked: string[] = [];
@@ -221,64 +226,93 @@ if (readinessFindings > 0) {
     console.log("  them before tagging a release.");
     console.log("  ════════════════════════════════════════════════════════════════");
   }
+  // One finding for the whole group, so `fail - readinessFindings` stays >= 0.
   if (uncommitted.length > 0 || untracked.length > 0) readinessFindings += 1;
+  const libProblem = [
+    ...untracked.map((f) => `${f} UNTRACKED`),
+    ...uncommitted.map((f) => `${f} uncommitted`),
+  ].join(", ");
+  check(
+    "the installer-fetched libraries are tracked AND committed (else a fix ships nothing)",
+    libProblem === "",
+    libProblem === "" ? "" : `${libProblem} -- readiness finding, not a product defect`,
+  );
 
-  // fixes it was supposed to carry; TASK-118 confirmed the arm64 one is behind
-  // them too.
+  // A stale archive ships an app that does not contain the fixes made since it
+  // was built, and every manifest digest downstream agrees with the stale tree
+  // (TASK-116), so the manifest chain can never catch it. BUILD_ID is regenerated
+  // on every build, so comparing the archive's id against the one on disk
+  // compares two real builds instead.
   //
   // The comparison is by BUILD_ID, not mtime. mtime answers "could this tree have
   // carried the change?" and says yes after a bare `touch`, a `git checkout`, or
   // any editor that rewrites identical bytes -- which reports a current artifact
-  // as stale. BUILD_ID is regenerated on every build, so an archive whose id
-  // differs from the one on disk provably came from a different build of the app.
+  // as stale.
   //
   // It is deliberately NOT a digest comparison. Every digest in the manifest chain
   // is computed from the same tree, so they all agree with each other and prove
   // nothing about freshness (TASK-116).
-  {
-    const onDiskBuildId = readBuildId(path.join(REPO, "apps/web/.next/BUILD_ID"));
-    const archArtifacts: Array<[string, string]> = [
-      ["amd64", "dist/amd64/xistance-panel-v1.2.0-amd64.tar.gz"],
-      ["arm64", "dist/arm64/xistance-panel-v1.2.0-arm64.tar.gz"],
-    ];
-    const stale: string[] = [];
-    const unknown: string[] = [];
-    for (const [arch, rel] of archArtifacts) {
-      const abs = path.join(REPO, rel);
-      if (!fs.existsSync(abs)) continue; // not built here; CI owns it
-      const inArchive = readBuildIdFromArchive(abs);
-      if (inArchive === null) {
-        unknown.push(`${arch}: the archive carries no BUILD_ID, so freshness is unprovable`);
-      } else if (onDiskBuildId !== null && inArchive !== onDiskBuildId) {
-        stale.push(
-          `${arch}: built from a different build (${inArchive}) than the one on disk (${onDiskBuildId})`,
-        );
+  const onDiskBuildId = readBuildId(path.join(REPO, "apps/web/.next/BUILD_ID"));
+  // Which archives exist is DERIVED, never named. This block used to list two
+  // literal v1.2.0 paths, and those files stopped existing the moment the version
+  // moved on -- so `existsSync` skipped every real artifact and both checks below
+  // passed vacuously, reporting freshness about nothing. Naming the tree on disk
+  // keeps the two checks honest for every release; an architecture that was never
+  // built here is reported as absent rather than silently skipped.
+  const archiveName = /^xistance-panel-v\d+\.\d+\.\d+-(amd64|arm64)\.tar\.gz$/;
+  const archArtifacts: Array<[string, string]> = [];
+  for (const arch of ["amd64", "arm64"] as const) {
+    const archDir = path.join(REPO, "dist", arch);
+    let found: string | null = null;
+    try {
+      for (const entry of fs.readdirSync(archDir)) {
+        if (archiveName.test(entry)) found = `dist/${arch}/${entry}`;
       }
+    } catch {
+      // A staging directory that does not exist is not something this script can
+      // report on: the architecture was never built on this host, and
+      // stage-release-artifact.ts is where a missing tree is refused.
     }
-    if (stale.length > 0 || unknown.length > 0) {
-      console.log("");
-      console.log("  ══ RELEASE READINESS (stale / unverifiable release artifact) ══");
-      for (const s of stale) console.log(`  ${s}`);
-      for (const s of unknown) console.log(`  ${s}`);
-      console.log("  A differing BUILD_ID means a different build of the app, so the artifact");
-      console.log("  cannot carry the fixes made since. It MUST be regenerated before");
-      console.log("  publishing -- a manifest that agrees with itself proves nothing about");
-      console.log("  freshness (TASK-116).");
-      console.log("  ══════════════════════════════════════════════════════════════════");
-    }
-    // One finding per FAILING check, so `fail - readinessFindings` stays >= 0.
-    readinessFindings += (stale.length > 0 ? 1 : 0) + (unknown.length > 0 ? 1 : 0);
-    check(
-      "every built release artifact came from the current build",
-      stale.length === 0,
-      stale.join("; ") + " -- readiness finding, not a product defect",
-    );
-    check(
-      "every built release artifact carries a provable build identity",
-      unknown.length === 0,
-      unknown.join("; ") + " -- readiness finding, not a product defect",
-    );
+    if (found !== null) archArtifacts.push([arch, found]);
+    else console.log(`  ${arch}: no staged release archive on this host (not built here; CI owns it)`);
   }
+  const stale: string[] = [];
+  const unknown: string[] = [];
+  for (const [arch, rel] of archArtifacts) {
+    const abs = path.join(REPO, rel);
+    if (!fs.existsSync(abs)) continue; // not built here; CI owns it
+    const inArchive = readBuildIdFromArchive(abs);
+    if (inArchive === null) {
+      unknown.push(`${arch}: the archive carries no BUILD_ID, so freshness is unprovable`);
+    } else if (onDiskBuildId !== null && inArchive !== onDiskBuildId) {
+      stale.push(
+        `${arch}: built from a different build (${inArchive}) than the one on disk (${onDiskBuildId})`,
+      );
+    }
+  }
+  if (stale.length > 0 || unknown.length > 0) {
+    console.log("");
+    console.log("  ══ RELEASE READINESS (stale / unverifiable release artifact) ══");
+    for (const s of stale) console.log(`  ${s}`);
+    for (const s of unknown) console.log(`  ${s}`);
+    console.log("  A differing BUILD_ID means a different build of the app, so the artifact");
+    console.log("  cannot carry the fixes made since. It MUST be regenerated before");
+    console.log("  publishing -- a manifest that agrees with itself proves nothing about");
+    console.log("  freshness (TASK-116).");
+    console.log("  ══════════════════════════════════════════════════════════════════");
+  }
+  // One finding per FAILING check, so `fail - readinessFindings` stays >= 0.
+  readinessFindings += (stale.length > 0 ? 1 : 0) + (unknown.length > 0 ? 1 : 0);
+  check(
+    "every built release artifact came from the current build",
+    stale.length === 0,
+    stale.join("; ") + " -- readiness finding, not a product defect",
+  );
+  check(
+    "every built release artifact carries a provable build identity",
+    unknown.length === 0,
+    unknown.join("; ") + " -- readiness finding, not a product defect",
+  );
 }
 
 /** Trimmed contents of a BUILD_ID file, or null when it is absent/empty. */
@@ -337,42 +371,6 @@ function readBuildIdFromArchive(archive: string): string | null {
     return null;
   }
 }
-const LIB_FILES = ["scripts/lib/release-layout.sh", "scripts/lib/service-unit.sh"];
-  const uncommitted: string[] = [];
-  const untracked: string[] = [];
-  for (const f of LIB_FILES) {
-    if (!isTracked(f)) {
-      untracked.push(f);
-      continue;
-    }
-    const head = committed(f);
-    const work = fs.readFileSync(path.join(REPO, f), "utf8");
-    if (head !== work) uncommitted.push(f);
-  }
-  if (untracked.length > 0) {
-    console.log("  ══ RELEASE READINESS (UNTRACKED installer libraries) ═══════");
-    for (const f of untracked) console.log(`  ${f} is NOT TRACKED by git`);
-    console.log("  Untracked is worse than uncommitted: it is invisible to git");
-    console.log("  diff and ships in no commit unless explicitly added. These are");
-    console.log("  the files the installer curls at install time.");
-    console.log("  ═════════════════════════════════════════════════════════════");
-  }
-  if (uncommitted.length > 0) {
-    console.log("");
-    console.log("  ══ RELEASE READINESS (installer-fetched libraries) ═════════════");
-    for (const f of uncommitted) console.log(`  ${f} differs from HEAD`);
-    console.log("  The installer curls these from the RELEASE TAG when they are not");
-    console.log("  staged beside it, so an uncommitted change ships nothing. Commit");
-    console.log("  them before tagging a release.");
-    console.log("  ════════════════════════════════════════════════════════════════");
-  }
-
-  const libProblem = [...untracked.map((f) => `${f} UNTRACKED`), ...uncommitted].join(", ");
-  check(
-    "the installer-fetched libraries are tracked AND committed (else a fix ships nothing)",
-    libProblem === "",
-    libProblem === "" ? "" : `${libProblem} -- readiness finding, not a product defect`,
-  );
 
 console.log(`\n--- ${pass} passed, ${BLOCKING} failed, ${skip} skipped` +
             `${readinessFindings > 0 ? `, ${readinessFindings} readiness finding(s)` : ""} ---`);

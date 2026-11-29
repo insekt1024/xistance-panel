@@ -63,16 +63,16 @@ tunnel for you.
 
 ## The current release
 
-**v1.3.7** — <https://github.com/insekt1024/xistance-panel/releases/tag/v1.3.7>
+**v1.3.8** — <https://github.com/insekt1024/xistance-panel/releases/tag/v1.3.8>
 
-Published 2026-10-05 with 11 assets: an archive per architecture, a `.sha256`
+Published with 8 assets: an archive per architecture, a `.sha256`
 sidecar for each, the installer, its two helper libraries (`release-layout.sh`,
 `service-unit.sh`) with sidecars, and `release-manifest.json`.
 
 Before installing, confirm you have what you expect:
 
 ```bash
-curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.3.7/release-manifest.json
+curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.3.8/release-manifest.json
 cat release-manifest.json
 ```
 
@@ -83,7 +83,27 @@ those numbers, and the installer refuses to deploy anything that does not match.
 The `arm64` artifact is built on a native `arm64` runner — it is not a
 cross-compiled or emulated build.
 
-### What changed in KEEPMARKERZZv1.3.7
+### What changed in v1.3.8
+
+**The rollback drill no longer rolls back onto itself.** The drill copies the
+previous release over the live one, and it was following the `/opt/xistance/current`
+symlink while doing it — so the drill proved a copy of the running tree, not a
+restore of the one before it. It now copies the real release directory.
+
+**The release manifest is regenerated, not inherited.** `release-manifest.json`
+named the previous commit, and every check that read it agreed with itself, which
+is exactly why the stale value survived. The manifest is now rebuilt from the
+tree that is actually being published, and two suites that gated it were
+registered in the aggregate run instead of sitting unrun.
+
+**Documentation drift, fixed.** The README claimed a release date and asset
+count that belonged to no real release, and a changelog heading rendered as
+`KEEPMARKERZZ`. Install commands now pin the tag this tree actually is.
+
+**Twelve UI/UX defects in the web panel**, from dead controls to states that
+reported success without doing anything.
+
+### What changed in v1.3.7
 
 **ICMP is now a tunnel method.** Where ordinary ports are filtered, traffic can
 ride inside ICMP echo packets between your two nodes, using
@@ -140,7 +160,7 @@ prebuilt release — no build runs on your server:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/master/scripts/bootstrap.sh \
-  -o /tmp/xp-install.sh && sudo bash /tmp/xp-install.sh --release --version v1.3.7 \
+  -o /tmp/xp-install.sh && sudo bash /tmp/xp-install.sh --release --version v1.3.8 \
   --port 8080 --admin-email you@example.com
 ```
 
@@ -151,23 +171,23 @@ always installs the same build and every install is auditable afterwards.
 The equivalent, if you would rather see each file before it runs:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.7/scripts/release-install.sh \
+curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.8/scripts/release-install.sh \
   -o /tmp/xistance-release-install.sh
-curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.7/scripts/lib/release-layout.sh \
+curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.8/scripts/lib/release-layout.sh \
   -o /tmp/release-layout.sh
-curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.7/scripts/lib/service-unit.sh \
+curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.8/scripts/lib/service-unit.sh \
   -o /tmp/service-unit.sh
-sudo bash /tmp/xistance-release-install.sh --version v1.3.7
+sudo bash /tmp/xistance-release-install.sh --version v1.3.8
 ```
 
 The version is **pinned on purpose** — there is no `latest` default, so the
 same command always installs the same build. The installer detects `amd64` vs
 `arm64` for you.
 
-> **Where each file comes from matters.** The URLs below fetch from the `v1.3.7`
+> **Where each file comes from matters.** The URLs below fetch from the `v1.3.8`
 > **tag**, which is immutable — the installer you get there is byte-for-byte the
-> one that shipped with the `v1.3.7` archives. The installer attached to the
-> [release](https://github.com/insekt1024/xistance-panel/releases/tag/v1.3.7) may
+> one that shipped with the `v1.3.8` archives. The installer attached to the
+> [release](https://github.com/insekt1024/xistance-panel/releases/tag/v1.3.8) may
 > carry a later fix on the same tag. Both verify against the same archive digests;
 > pick the release download if you want the newest installer, or the tag if you
 > want the exact bytes that were reviewed and published together.
@@ -175,15 +195,15 @@ same command always installs the same build. The installer detects `amd64` vs
 > To take the release asset directly (usually what you want):
 >
 > ```bash
-> curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.3.7/release-install.sh
-> sudo bash release-install.sh --version v1.3.7
+> curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.3.8/release-install.sh
+> sudo bash release-install.sh --version v1.3.8
 > ```
 
 Useful options:
 
 | Option | What it does |
 | --- | --- |
-| `--version <TAG>` | **Required.** Exact release tag, e.g. `v1.3.7`. |
+| `--version <TAG>` | **Required.** Exact release tag, e.g. `v1.3.8`. |
 | `--arch <ARCH>` | Override architecture detection (`amd64` or `arm64`). |
 | `--archive <FILE>` | Install a pre-downloaded artifact instead of fetching one. The `.sha256` sidecar must sit beside it. This is the air-gapped path. |
 | `--install-dir <DIR>` | Release root (default `/opt/xistance`). |
@@ -194,7 +214,7 @@ Useful options:
 To see exactly what it would do first:
 
 ```bash
-sudo bash /tmp/xistance-release-install.sh --version v1.3.7 --dry-run
+sudo bash /tmp/xistance-release-install.sh --version v1.3.8 --dry-run
 ```
 
 ### What the installer actually does
@@ -243,7 +263,7 @@ curl -s http://127.0.0.1:8080/api/health
 To move to a newer release, run the same installer with the **new** tag:
 
 ```bash
-sudo bash /tmp/xistance-release-install.sh --version v1.3.7
+sudo bash /tmp/xistance-release-install.sh --version v1.3.8
 ```
 
 There is no floating `latest`: you always name the exact release you want, so
@@ -316,7 +336,7 @@ sha256sum --check xistance-panel-v<version>-<arch>.tar.gz.sha256
 You can also verify an artifact before installing it, without deploying it:
 
 ```bash
-npx tsx scripts/verify-artifact.ts xistance-panel-v1.3.7-amd64.tar.gz
+npx tsx scripts/verify-artifact.ts xistance-panel-v1.3.8-amd64.tar.gz
 ```
 
 That checks the checksum, the manifest, and the archive layout, and rejects

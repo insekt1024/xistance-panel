@@ -1,6 +1,6 @@
 # All-method regression matrix
 
-Generated 2026-11-28T19:12:35.613Z by `scripts/test-method-matrix.ts`.
+Generated 2026-11-29T03:55:03.061Z by `scripts/test-method-matrix.ts`.
 
 > **This harness runs every method with an INJECTED process handle. Its own**
 > **`realBinary` column is therefore `false` for all methods: no tunnel binary is**
