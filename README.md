@@ -87,7 +87,33 @@ those numbers, and the installer refuses to deploy anything that does not match.
 The `arm64` artifact is built on a native `arm64` runner — it is not a
 cross-compiled or emulated build.
 
-### What changed in v1.3.8
+## What changed in v1.4.0
+
+**Three new tunnel methods: Hysteria2, TUIC, Rathole.** High-loss or long-haul
+links get [Hysteria2](https://github.com/apernet/hysteria) — QUIC over UDP with
+brutal congestion control that survives packet loss where TCP tunnels stall —
+and TUIC, also QUIC-based, with a dedicated UUID + password pair per user
+instead of one shared key. Small-memory VPS boxes that need several services
+behind one tunnel get [Rathole](https://github.com/rapiz1/rathole) (Rust,
+per-service tokens, Noise handshake). All three follow the same rules as the
+older methods: pinned binaries with SHA-256 verification in `scripts/install.sh`,
+secrets passed via files with `0600`, never on the command line, and no
+half-healthy tunnels reported as running.
+
+**Optimization pass.** Node-facing work that ran sequentially (batch checks,
+traffic refresh, log tails) now runs bounded-concurrent, with pool sizes tuned
+for the low-resource servers the panel targets.
+
+**Two test suites crashed on load, not on a product bug.** `void ChildProcess;`
+evaluated a type-only import at runtime in `scripts/test-dialog-keyboard.ts`
+and `scripts/test-state-a11y.ts`; both suites pass after the dead statements
+were removed.
+
+Full gate chain green: `version:check`, `lint`, `typecheck`, all suites
+including a 12-suite browser gate (451 checks) and a standalone production
+build.
+
+## What changed in v1.3.8
 
 **The rollback drill no longer rolls back onto itself.** The drill copies the
 previous release over the live one, and it was following the `/opt/xistance/current`
