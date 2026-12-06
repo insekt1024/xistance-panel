@@ -281,15 +281,24 @@ if (!fs.existsSync(workflow)) {
   // And every ledger task that DECLARES evidence must cite a file that exists.
   const dangling: string[] = [];
   for (const n of [...ledgerIds].sort((a, b) => a - b)) {
-    let declaredFor: string | undefined;
+    let raw: unknown;
     try {
-      declaredFor = JSON.parse(
+      raw = JSON.parse(
         fs.readFileSync(path.join(taskDir, `TASK-${n}.json`), "utf8"),
-      ).evidence as string | undefined;
+      ).evidence;
     } catch {
       dangling.push(`TASK-${n} (unparseable)`);
       continue;
     }
+    // The field is prose, not a typed path: a string, an array of notes, or
+    // anything else. Coerce rather than call .match on a non-string (TASK-90
+    // shipped an array and crashed the suite on CI).
+    const declaredFor =
+      typeof raw === "string"
+        ? raw
+        : Array.isArray(raw)
+          ? raw.map((x) => String(x)).join("\n")
+          : "";
     if (!declaredFor) continue; // makes no claim to verify
     // The field is prose and mixes two forms:
     //   ".agent/evidence/target-os-docker-available.md"  repo-relative

@@ -8,7 +8,7 @@
     "npm run lint green",
     "npm run typecheck green"
   ],
-  "evidence": [
+  "notes": [
     "tunnel-wizard.tsx: step label span now 'hidden text-sm sm:inline' (labels collapse below sm; numbered circles remain)",
     "typecheck exit 0; lint exit 0",
     "BLOCKED: rebuild+re-measure — pid 17036 (node on :3210) holds apps/web/.next/standalone and Prisma query-engine DLL; next build EBUSY; kill not user-approved"
