@@ -29,6 +29,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
 import assert from "node:assert";
 import fs from "node:fs";
+void http;
 import http from "node:http";
 import path from "node:path";
 import os from "node:os";
@@ -126,7 +127,6 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /* ------------------------------------------------------------------ server */
 
-// Declared at module scope: startServer() needs them, and main() runs later.
 const REPO = process.cwd();
 const WEB = path.join(REPO, "apps/web");
 
@@ -248,7 +248,7 @@ async function main(): Promise<void> {
    *  silently false. */
   const isDialogOpen = async (): Promise<boolean> =>
     (await page.evaluate<string>(DIALOG_OPEN)) === "true";
-  const isDialogClosed = async (): Promise<boolean> =>
+const isDialogClosed = async (): Promise<boolean> =>
     (await page.evaluate<string>(DIALOG_CLOSED)) === "true";
   const focusOnTrigger = async (): Promise<boolean> =>
     (await page.evaluate<string>(ON_TRIGGER)) === "true";

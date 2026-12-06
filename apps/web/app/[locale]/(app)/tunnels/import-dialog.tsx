@@ -40,8 +40,8 @@ interface ImportedConfig {
 
 const KNOWN_METHODS = [
   "BACKHAUL", "FRP", "GOST", "ICMP", "SSH",
-  "PORT_FORWARD", "DIRECT", "REVERSE", "XRAY", "XUI",
-];
+  "PORT_FORWARD", "DIRECT", "REVERSE", "XRAY", "RATHOLE", "HYSTERIA2", "XUI", "TUIC",
+  ];
 
 // The server validates `config` against a discriminated union on `method`,
 // so derive the method from the config shape itself (the authoritative source).
@@ -49,9 +49,9 @@ function deriveMethod(cfg: unknown): string | null {
   if (!cfg || typeof cfg !== "object") return null;
   const c = cfg as Record<string, unknown>;
   for (const k of [
-    "backhaul", "frp", "gost", "icmp", "ssh",
-    "direct", "reverse", "xray", "xui",
-  ]) {
+      "backhaul", "frp", "gost", "icmp", "ssh",
+      "direct", "reverse", "xray", "rathole", "xui", "hysteria2", "tuic",
+    ]) {
     if (c[k] !== undefined) return k.toUpperCase();
   }
   if (Array.isArray(c.portForwards)) return "PORT_FORWARD";

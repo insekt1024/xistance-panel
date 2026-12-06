@@ -1,0 +1,377 @@
+{
+  "schema": "xistance.bench-baseline/1",
+  "label": "1.4.0-local",
+  "workload": {
+    "digest": "f55df24ca71de319",
+    "schema": "xistance.workload/1",
+    "controlRequests": 88,
+    "fixture": {
+      "nodes": 4,
+      "tunnels": 5,
+      "users": 2,
+      "description": "disposable benchmark database"
+    },
+    "phases": [
+      {
+        "phase": "install",
+        "description": "One-time operator cost, measured on its own: staged payload already in place, so this covers migrations and admin bootstrap, not artifact download.",
+        "steps": []
+      },
+      {
+        "phase": "startup",
+        "description": "Two milestones measured separately: first healthy health answer (the listener works) and first authenticated response (the database path works). They are not the same event and a panel can pass the first while failing the second.",
+        "steps": []
+      },
+      {
+        "phase": "control",
+        "description": "Steady-state control-plane traffic as the panel is actually used: list views dominate, single-tunnel actions are the common write, and diagnostics is the heaviest read.",
+        "steps": [
+          {
+            "id": "health",
+            "method": "GET",
+            "path": "/api/health",
+            "count": 20
+          },
+          {
+            "id": "list-tunnels",
+            "method": "GET",
+            "path": "/api/tunnels",
+            "count": 20
+          },
+          {
+            "id": "list-nodes",
+            "method": "GET",
+            "path": "/api/nodes",
+            "count": 10
+          },
+          {
+            "id": "metrics",
+            "method": "GET",
+            "path": "/api/metrics",
+            "count": 10
+          },
+          {
+            "id": "search",
+            "method": "GET",
+            "path": "/api/search?q=tunnel",
+            "count": 10
+          },
+          {
+            "id": "create-tunnel",
+            "method": "POST",
+            "path": "/api/tunnels",
+            "count": 5
+          },
+          {
+            "id": "tunnel-diagnostics",
+            "method": "GET",
+            "path": "/api/tunnels/{{tunnelId}}/diagnostics",
+            "count": 10
+          }
+        ]
+      },
+      {
+        "phase": "reconnect",
+        "description": "Recovery from an injected fault: stop a real fixture tunnel, confirm the panel honours the stop, then bring it back and time the start. Each half is a separate request so a recovery budget can be written against the stop and the restart independently.",
+        "steps": [
+          {
+            "id": "inject-fault-stop",
+            "method": "POST",
+            "path": "/api/tunnels/{{tunnelId}}/actions",
+            "count": 1
+          },
+          {
+            "id": "status-after-fault",
+            "method": "GET",
+            "path": "/api/tunnels/{{tunnelId}}",
+            "count": 1
+          },
+          {
+            "id": "recover-start",
+            "method": "POST",
+            "path": "/api/tunnels/{{tunnelId}}/actions",
+            "count": 1
+          }
+        ]
+      }
+    ]
+  },
+  "host": {
+    "platform": "win32",
+    "arch": "x64",
+    "osType": "Windows_NT",
+    "osRelease": "10.0.26300",
+    "cpuModel": "13th Gen Intel(R) Core(TM) i5-13400",
+    "vcpu": 16,
+    "totalMemoryBytes": 16957431808,
+    "freeMemoryBytesAtStart": 2585522176,
+    "swapBytes": null,
+    "nodeVersion": "v26.1.0",
+    "cgroupMemoryLimitBytes": null,
+    "cgroupCpuLimit": null,
+    "comparable": "win32-x64-16vcpu"
+  },
+  "artifact": {
+    "path": "dist\\artifact-local",
+    "sizeBytes": 138343629,
+    "isReleasePayload": false
+  },
+  "install": {
+    "migrationsMs": 94.858,
+    "adminBootstrapMs": 108.282,
+    "databaseBytes": 172032,
+    "fixtureSeedMs": 361.826,
+    "fixtureNodes": 4,
+    "fixtureTunnels": 5,
+    "workloadPortBase": 19208
+  },
+  "startup": {
+    "firstHealthResponseMs": 4.483,
+    "firstAuthenticatedResponseMs": 9.032
+  },
+  "idle": {
+    "rssBytes": 137261056,
+    "cpuPercent": 0,
+    "cpuWorstPairPercent": 0.442,
+    "elapsedMs": 63118.337,
+    "samples": 4,
+    "intendedIntervalMs": 21000,
+    "settledMs": 2500,
+    "source": "server process.memoryUsage()/cpuUsage() via /api/metrics, cache-age filtered",
+    "notMeasured": []
+  },
+  "shutdown": {
+    "durationMs": 32.197,
+    "forced": false,
+    "graceMs": 5000
+  },
+  "memory": {
+    "startupPeakRssBytes": 134590464,
+    "startupMemorySamples": 17,
+    "steadyStatePeakRssBytes": 133955584,
+    "steadyStateSamples": 8,
+    "source": {
+      "startup": "OS RSS for the server pid",
+      "steadyState": "server process.memoryUsage() via /api/metrics"
+    },
+    "peakRssBytes": 134590464
+  },
+  "phases": [
+    {
+      "phase": "install",
+      "description": "One-time operator cost, measured on its own: staged payload already in place, so this covers migrations and admin bootstrap, not artifact download.",
+      "steps": [],
+      "durationMs": 203.14,
+      "requests": 0
+    },
+    {
+      "phase": "startup",
+      "description": "Two milestones measured separately: first healthy health answer (the listener works) and first authenticated response (the database path works). They are not the same event and a panel can pass the first while failing the second.",
+      "steps": [],
+      "durationMs": 13.515,
+      "requests": 2
+    },
+    {
+      "phase": "control",
+      "description": "Steady-state control-plane traffic as the panel is actually used: list views dominate, single-tunnel actions are the common write, and diagnostics is the heaviest read.",
+      "steps": [
+        {
+          "id": "health",
+          "method": "GET",
+          "path": "/api/health",
+          "count": 20,
+          "okCount": 20,
+          "statuses": {
+            "200": 20
+          },
+          "errors": {},
+          "minMs": 2.3320000171661377,
+          "p50Ms": 3.2139999866485596,
+          "p95Ms": 4.697000026702881,
+          "p99Ms": 5.3399999141693115,
+          "maxMs": 5.3399999141693115,
+          "meanMs": 3.423,
+          "bytes": 2200
+        },
+        {
+          "id": "list-tunnels",
+          "method": "GET",
+          "path": "/api/tunnels",
+          "count": 20,
+          "okCount": 20,
+          "statuses": {
+            "200": 20
+          },
+          "errors": {},
+          "minMs": 4.111999988555908,
+          "p50Ms": 5.184999942779541,
+          "p95Ms": 8.157000064849854,
+          "p99Ms": 16.680000066757202,
+          "maxMs": 16.680000066757202,
+          "meanMs": 5.878,
+          "bytes": 47040
+        },
+        {
+          "id": "list-nodes",
+          "method": "GET",
+          "path": "/api/nodes",
+          "count": 10,
+          "okCount": 10,
+          "statuses": {
+            "200": 10
+          },
+          "errors": {},
+          "minMs": 3.381999969482422,
+          "p50Ms": 3.8249998092651367,
+          "p95Ms": 4.764000177383423,
+          "p99Ms": 4.764000177383423,
+          "maxMs": 4.764000177383423,
+          "meanMs": 3.932,
+          "bytes": 13710
+        },
+        {
+          "id": "metrics",
+          "method": "GET",
+          "path": "/api/metrics",
+          "count": 10,
+          "okCount": 10,
+          "statuses": {
+            "200": 10
+          },
+          "errors": {},
+          "minMs": 1.5699999332427979,
+          "p50Ms": 1.9869999885559082,
+          "p95Ms": 3.129999876022339,
+          "p99Ms": 3.129999876022339,
+          "maxMs": 3.129999876022339,
+          "meanMs": 2.196,
+          "bytes": 6970
+        },
+        {
+          "id": "search",
+          "method": "GET",
+          "path": "/api/search?q=tunnel",
+          "count": 10,
+          "okCount": 10,
+          "statuses": {
+            "200": 10
+          },
+          "errors": {},
+          "minMs": 3.680999994277954,
+          "p50Ms": 6.128999948501587,
+          "p95Ms": 7.332000017166138,
+          "p99Ms": 7.332000017166138,
+          "maxMs": 7.332000017166138,
+          "meanMs": 5.687,
+          "bytes": 360
+        },
+        {
+          "id": "create-tunnel",
+          "method": "POST",
+          "path": "/api/tunnels",
+          "count": 5,
+          "okCount": 5,
+          "statuses": {
+            "201": 5
+          },
+          "errors": {},
+          "minMs": 42.098000049591064,
+          "p50Ms": 45.937999963760376,
+          "p95Ms": 240.99900007247925,
+          "p99Ms": 240.99900007247925,
+          "maxMs": 240.99900007247925,
+          "meanMs": 84.535,
+          "bytes": 3840
+        },
+        {
+          "id": "tunnel-diagnostics",
+          "method": "GET",
+          "path": "/api/tunnels/{{tunnelId}}/diagnostics",
+          "count": 10,
+          "okCount": 10,
+          "statuses": {
+            "200": 10
+          },
+          "errors": {},
+          "minMs": 3.2980000972747803,
+          "p50Ms": 3.4660000801086426,
+          "p95Ms": 8.715999841690063,
+          "p99Ms": 8.715999841690063,
+          "maxMs": 8.715999841690063,
+          "meanMs": 4.318,
+          "bytes": 3020
+        }
+      ],
+      "durationMs": 1162.747,
+      "requests": 88
+    },
+    {
+      "phase": "reconnect",
+      "description": "Recovery from an injected fault: stop a real fixture tunnel, confirm the panel honours the stop, then bring it back and time the start. Each half is a separate request so a recovery budget can be written against the stop and the restart independently.",
+      "steps": [
+        {
+          "id": "inject-fault-stop",
+          "method": "POST",
+          "path": "/api/tunnels/{{tunnelId}}/actions",
+          "count": 1,
+          "okCount": 1,
+          "statuses": {
+            "200": 1
+          },
+          "errors": {},
+          "minMs": 40.70599985122681,
+          "p50Ms": 40.70599985122681,
+          "p95Ms": 40.70599985122681,
+          "p99Ms": 40.70599985122681,
+          "maxMs": 40.70599985122681,
+          "meanMs": 40.706,
+          "bytes": 48
+        },
+        {
+          "id": "status-after-fault",
+          "method": "GET",
+          "path": "/api/tunnels/{{tunnelId}}",
+          "count": 1,
+          "okCount": 1,
+          "statuses": {
+            "200": 1
+          },
+          "errors": {},
+          "minMs": 9.819000005722046,
+          "p50Ms": 9.819000005722046,
+          "p95Ms": 9.819000005722046,
+          "p99Ms": 9.819000005722046,
+          "maxMs": 9.819000005722046,
+          "meanMs": 9.819,
+          "bytes": 1021
+        },
+        {
+          "id": "recover-start",
+          "method": "POST",
+          "path": "/api/tunnels/{{tunnelId}}/actions",
+          "count": 1,
+          "okCount": 1,
+          "statuses": {
+            "200": 1
+          },
+          "errors": {},
+          "minMs": 50.56400012969971,
+          "p50Ms": 50.56400012969971,
+          "p95Ms": 50.56400012969971,
+          "p99Ms": 50.56400012969971,
+          "maxMs": 50.56400012969971,
+          "meanMs": 50.564,
+          "bytes": 48
+        }
+      ],
+      "durationMs": 101.357,
+      "requests": 3
+    }
+  ],
+  "notMeasured": [
+    "tunnel throughput",
+    "bandwidth",
+    "live transport re-establishment between real peers (only control-plane stop/status/start recovery is measured)"
+  ],
+  "generatedAt": "2026-12-01T00:36:48.130Z"
+}

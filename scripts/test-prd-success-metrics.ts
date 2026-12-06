@@ -193,6 +193,7 @@ if (!fs.existsSync(workflow)) {
     path.join(REPO, "scripts", "reconcile-task-ledger.py"),
     "utf8",
   );
+  void reconciler;
 
   // Behavioural, not textual: run it and read what it CLAIMS to have covered.
   // A docstring rename or a path constant must not be able to satisfy this.

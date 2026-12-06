@@ -30,3 +30,9 @@ Xistance Panel 1.2.0 is a self-hosted bilingual control panel for reverse tunnel
 - Automated baseline: `npm run version:check`, `npm run lint`, `npm run typecheck`, `TURBO_DISABLE=true npx tsx scripts/test-optimizations.ts`, and `TURBO_DISABLE=true npm run build`.
 - Docker verification is an explicit environment gap until a Docker daemon is available; it is not silently reported as passing.
 - Release is blocked by any unresolved critical/high security issue, required static-asset failure, failed method evidence, failed VPS install/update/rollback drill, or undocumented waiver.
+
+## Update cycle 1.4.0 (see PRD-1.4-tunnel-methods-and-hardening.md)
+
+- Adds `RATHOLE` as the 11th tunnel method (Rust, TOML-per-role config, per-service token in a 0600 file, no new argv surface) for low-RAM Iran↔Foreign VPSes, following the full layer stack: types → config → engine → web → wizard → i18n → tests → installer → docs.
+- Keeps the ten existing methods untouched; no stored-config migration.
+- Hardens the gates: target-payload suite returns SKIP-with-reason when target containers are unavailable instead of a false FAIL, and `npm run lint` reports zero warnings.

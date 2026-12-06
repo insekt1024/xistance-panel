@@ -54,7 +54,7 @@ function assertSafeHost(value: string, field: string): void {
   if (value !== value.trim()) {
     throw new Error(`ICMP ${field} must not have leading or trailing whitespace`);
   }
-  // eslint-disable-next-line no-control-regex
+   
   if (/[\s\u0000-\u001f\u007f"\\]/.test(value)) {
     throw new Error(
       `ICMP ${field} must not contain whitespace, quotes, backslashes or control characters`,

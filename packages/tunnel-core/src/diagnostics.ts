@@ -101,7 +101,7 @@ export function sanitizeForDiagnostics(input: string | undefined | null): string
   if (!input) return "";
   let out = String(input);
   // Strip control characters that could break log lines or terminal output.
-  // eslint-disable-next-line no-control-regex
+   
   out = out.replace(/[\u0000-\u001f\u007f]/g, " ");
   for (const { re, to } of REDACTIONS) {
     out = out.replace(re, to);

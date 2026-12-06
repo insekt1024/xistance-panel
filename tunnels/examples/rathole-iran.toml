@@ -1,0 +1,28 @@
+# Rathole — client (Iran node, dials out to the Foreign server)
+#
+# Run with:  rathole rathole-iran.toml
+# This file mirrors what the panel generates for an Iran node.
+#
+# The remote public key is derived from the Foreign private key by the panel
+# (`deriveNoisePublicKey`), so the operator pastes it in exactly one place.
+
+[client]
+remote_addr = "FOREIGN_HOST:2333"
+nodelay = true
+
+[client.transport]
+type = "noise"
+
+[client.transport.noise]
+remote_public_key = "DERIVED_FROM_SERVER_PRIVATE_KEY"
+
+# Each service dials the server's bind and forwards to a local address.
+# local_addr stays on loopback unless the service lives elsewhere.
+
+[client.services.ssh]
+token = "REPLACE_WITH_PANEL_GENERATED_TOKEN"
+local_addr = "127.0.0.1:22"
+
+[client.services.web]
+token = "REPLACE_WITH_PANEL_GENERATED_TOKEN"
+local_addr = "127.0.0.1:80"

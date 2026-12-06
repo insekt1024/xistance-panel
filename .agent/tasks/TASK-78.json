@@ -1,0 +1,11 @@
+{
+  "id": "TASK-78",
+  "title": "Wizard: HYSTERIA2 create/edit form in apps/web/app/[locale]/(app)/tunnels/new/tunnel-wizard.tsx with validation and operator-actionable error mapping",
+  "category": "ui-ux",
+  "description": "Wizard: HYSTERIA2 create/edit form in apps/web/app/[locale]/(app)/tunnels/new/tunnel-wizard.tsx with validation and operator-actionable error mapping",
+  "acceptanceCriteria": [
+    "Wizard: HYSTERIA2 create/edit form in apps/web/app/[locale]/(app)/tunnels/new/tunnel-wizard.tsx with validation and operator-actionable error mapping",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

@@ -9,9 +9,10 @@ Monorepo (npm workspaces `apps/*`, `packages/*`), Node >=20.9 (CI/Docker use Nod
 
 Next.js 16 App Router panel + API routes in `apps/web`, with shared
 workspace packages for types, tunnel engine, i18n, and Prisma DB.
-Default DB is SQLite; tunnel configs generate backhaul/frp/gost/ssh
-samples under `tunnels/examples/`. Prod deploys via `scripts/` shell
-scripts and a standalone Next output.
+Default DB is SQLite; tunnel configs generate per-method samples under
+`tunnels/examples/` (13 methods: reverse, direct, backhaul, frp, gost,
+hysteria2, tuic, icmp, rathole, ssh, xray, x-ui/3x-ui, port forward).
+Prod deploys via `scripts/` shell scripts and a standalone Next output.
 
 ## STRUCTURE
 

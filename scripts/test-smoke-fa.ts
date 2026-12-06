@@ -87,6 +87,10 @@ const ROUTES = [
   // /fa/dashboard, which 404s.
   "/",
   "/tunnels",
+  // The wizard is a full page, not a dialog: its 4-step indicator overflowed
+  // a 375px viewport by 129px (504 vs 375) and no suite measured it because
+  // /tunnels/new was never in this list.
+  "/tunnels/new",
   "/nodes",
   "/port-forward",
   "/users",
@@ -336,6 +340,131 @@ async function main(): Promise<void> {
       else check.bad(`${loc}/tunnels/new has no horizontal overflow`, `${st.over}px wider`);
       if (loc === "fa" && !st.persian) check.bad("fa/tunnels/new renders Persian text", "no Persian character in the body");
       else check.ok(`${loc}/tunnels/new renders ${loc === "fa" ? "Persian" : "English"} text`);
+    }
+
+    /* ---------------- TUIC method surface, desktop and mobile ---------------- */
+    // Every tunnel method renders its own fields inside the wizard; this drives
+    // the TUIC branch specifically (the newest method) at each viewport.
+    console.log("\n--- the TUIC method renders its fields at every width ---");
+    // The wizard's node step needs nodes to exist; seed two through the REAL
+    // API exactly as the toolbar check below does.
+    let tuicNodesOk = true;
+    const tuicCookies: { name: string; value: string }[] = await ctx.cookies(origin);
+    const tuicCsrf = tuicCookies.find((c: { name: string }) => c.name.toLowerCase().includes("csrf"));
+    const tuicCookieHeader = tuicCookies.map((c: { name: string; value: string }) => `${c.name}=${c.value}`).join("; ");
+    const seedStatus: string[] = [];
+    for (const name of ["tuic-node-1", "tuic-node-2"]) {
+      const r = await fetch(`${origin}/api/nodes`, {
+        method: "POST",
+        headers: { cookie: tuicCookieHeader, origin, "content-type": "application/json", "x-csrf-token": tuicCsrf?.value ?? "" },
+        body: JSON.stringify({ name, type: "IRAN", host: "127.0.0.1", port: 1, username: "root", authMethod: "key", key: "[REDACTED PRIVATE KEY]" }),
+      });
+      seedStatus.push(`${name}:${r.status}`);
+    }
+    if (seedStatus.some((s) => /:(4|5)\d\d$/.test(s))) {
+      tuicNodesOk = false;
+      check.bad("TUIC check nodes were seeded", seedStatus.join(" ").slice(0, 160));
+    }
+    if (tuicNodesOk) check.ok("TUIC check nodes were seeded", seedStatus.join(" "));
+    const pageErrs: string[] = [];
+    page.on("pageerror", (e) => pageErrs.push(String(e).slice(0, 300)));
+    for (const vp of WIDTHS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      for (const loc of ["en", "fa"] as const) {
+        const label = cats[loc].methods?.TUIC ?? "TUIC";
+        const descNeedle = String(cats[loc].methods?.TUIC_DESC ?? "").slice(0, 24);
+        await page.goto(`${origin}/${loc}/tunnels/new`, { waitUntil: "networkidle", timeout: 60_000 });
+        await clearToasts(page);
+        // Step 1 is the method grid: the TUIC card carries the localized name
+        // AND description, so one render proves the method is offered and
+        // translated. Measuring here needs no Radix interaction, so the check
+        // observes what a user sees on arrival.
+        const st = await readJson<{ card: boolean; desc: boolean; over: number; sw: number; cw: number }>(page, `
+          return (function () {
+            var de = document.documentElement;
+            var body = document.body.innerText || "";
+            var want = ${JSON.stringify(label)};
+            var needle = ${JSON.stringify(descNeedle)};
+            var cards = Array.from(document.querySelectorAll("button")).filter(function (b) {
+              return (b.textContent || "").indexOf(want) >= 0;
+            });
+            return {
+              card: cards.length > 0,
+              desc: needle ? body.indexOf(needle) >= 0 : true,
+              over: de.scrollWidth - de.clientWidth, sw: de.scrollWidth, cw: de.clientWidth,
+            };
+          })()`);
+        if (!st.card) {
+          await page.screenshot({ path: REPO + "/.agent/tmp-wizard-fail.png", fullPage: true });
+          check.bad(`${vp.name}/${loc} the TUIC method is offered on the wizard's first step`, `no card matching ${label}; errs=${pageErrs.join(" | ")}`);
+        }
+        else check.ok(`${vp.name}/${loc} the TUIC method is offered on the wizard's first step`, "card rendered");
+        if (!st.desc) check.bad(`${vp.name}/${loc} TUIC shows its localized description`, "description text not in the body");
+        else if (descNeedle) check.ok(`${vp.name}/${loc} TUIC shows its localized description`, "rendered");
+        if (st.over <= 2) check.ok(`${vp.name}/${loc} the wizard grid does not overflow`, `${st.sw}px in ${st.cw}px`);
+        else check.bad(`${vp.name}/${loc} the wizard grid does not overflow`, `${st.over}px wider`);
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    /* ---- the wizard's own write path: the TUIC config schema enforces ONE
+     * user pair. This posts through the real API the wizard submits to, so the
+     * branch's validation is observed, not asserted from the schema source. */
+    {
+      const tuicFetch = (url: string, init: RequestInit): Promise<Response> =>
+        fetch(`${origin}${url}`, {
+          ...init,
+          headers: { cookie: tuicCookieHeader, origin, "content-type": "application/json", "x-csrf-token": tuicCsrf?.value ?? "", ...(init.headers ?? {}) },
+        });
+      const nodes = (await (await tuicFetch("/api/nodes", { method: "GET" })).json()) as { nodes: Array<{ id: string }> };
+      const n0 = nodes.nodes[0]?.id;
+      const n1 = nodes.nodes[1]?.id;
+      if (!n0 || !n1) {
+        check.bad("the TUIC config schema is enforced on write", `needs two nodes; fixture has ${nodes.nodes.length}`);
+      } else {
+        const pair = {
+          uuid: "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+          password: "tuic-smoke-password-1",
+        };
+        const good = {
+          name: "fa-tuic-probe",
+          clientNodeId: n0,
+          serverNodeId: n1,
+          autostart: false,
+          config: {
+            method: "TUIC",
+            tuic: {
+              server: { ...pair, certPath: "/etc/ssl/tuic/cert.pem", keyPath: "/etc/ssl/tuic/key.pem" },
+              client: { ...pair, serverAddr: "foreign.example.com" },
+            },
+          },
+        };
+        const created = await tuicFetch("/api/tunnels", { method: "POST", body: JSON.stringify(good) });
+        if (created.status >= 400) {
+          const body = await created.text();
+          // The write path provisions binaries on the node; a host without the
+          // tuic pair fails at DEPLOY, not at validation. That is an install
+          // fact, not a product defect -- skip it with the reason recorded.
+          if (created.status === 500 && /Required binary .{0,4}tuic-/.test(body)) {
+            check.skip("tuic binaries are not installed on this host (xistance install --bin tuic); the TUIC write path could not be provisioned");
+          } else {
+            check.bad("a complete TUIC config is accepted", `${created.status} ${body.slice(0, 160)}`);
+          }
+        } else {
+          check.ok("a complete TUIC config is accepted", `status ${created.status}`);
+          const id = ((await created.json()) as { tunnel?: { id?: string } }).tunnel?.id;
+          const drift = await tuicFetch("/api/tunnels", {
+            method: "POST",
+            body: JSON.stringify({
+              ...good,
+              name: "fa-tuic-drift-probe",
+              config: { ...good.config, tuic: { ...good.config.tuic, client: { ...good.config.tuic.client, uuid: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d" } } },
+            }),
+          });
+          if (drift.status < 400) check.bad("a mismatched TUIC user pair is rejected", "the schema let the two halves drift");
+          else check.ok("a mismatched TUIC user pair is rejected", `status ${drift.status}`);
+          if (id) await tuicFetch(`/api/tunnels/${id}`, { method: "DELETE" });
+        }
+      }
     }
 
     /* ==================== 3. no untranslated English leaks into Persian */

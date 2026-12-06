@@ -1,0 +1,11 @@
+{
+  "id": "TASK-76",
+  "title": "Wire HYSTERIA2 into packages/tunnel-core/src/engine.ts: planHysteria2, dispatch, exports; binary preflight via binary.ts",
+  "category": "functional",
+  "description": "Wire HYSTERIA2 into packages/tunnel-core/src/engine.ts: planHysteria2, dispatch, exports; binary preflight via binary.ts",
+  "acceptanceCriteria": [
+    "Wire HYSTERIA2 into packages/tunnel-core/src/engine.ts: planHysteria2, dispatch, exports; binary preflight via binary.ts",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

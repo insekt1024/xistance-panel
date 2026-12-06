@@ -100,7 +100,7 @@ function compareSets(a: string, b: string): { onlyA: string[]; onlyB: string[]; 
 function main(): void {
   console.log("TASK-98 a target must run the payload that ships\n");
 
-  if (pass === 0 && skip === 0 && !dockerAvailable()) {
+  if (skip > 0) {
     console.log("\n--- 0 passed, 0 failed, 1 skipped ---");
     return;
   }
@@ -129,6 +129,15 @@ function main(): void {
   console.log(`  shipped digest   : ${shippedDigest.slice(0, 24)}...\n`);
 
   for (const target of TARGETS) {
+    const reachable = spawnSync("docker", ["exec", target, "true"], {
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    if (reachable.status !== 0) {
+      skip++;
+      console.log(`  SKIP ${target}: container is not running`);
+      continue;
+    }
     const running = spawnSync("docker", ["exec", target, "readlink", "-f", RELEASE], {
       encoding: "utf8",
       timeout: 60_000,

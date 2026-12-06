@@ -552,6 +552,15 @@ async function main(): Promise<void> {
   if (migrate.status !== 0) {
     throw new Error(`staged apply-migrations.mjs failed: ${(migrate.stderr || migrate.stdout || "").slice(-400)}`);
   }
+  // A staged applier that cannot find its migrations still exits 0 (silent
+  // no-op) unless it is told where they are; either way the next symptom would
+  // be "no such table: User" from create-admin, far from the cause. Say it here.
+  if (/no migrations found/.test(`${migrate.stdout}${migrate.stderr}`)) {
+    throw new Error(
+      `staged apply-migrations.mjs applied nothing: ${(migrate.stdout || migrate.stderr).trim()}. ` +
+        `The artifact at ${artifact} does not carry packages/db/prisma/migrations.`,
+    );
+  }
   const adminStart = nowMs();
   const createAdmin = spawnSync(
     process.execPath,

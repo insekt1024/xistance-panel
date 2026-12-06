@@ -86,7 +86,7 @@ export function assertSafeForwardField(value: string, field: string): void {
   if (value !== value.trim()) {
     throw new Error(`Invalid SSH ${field}: leading or trailing whitespace is not allowed`);
   }
-  // eslint-disable-next-line no-control-regex
+   
   if (/[\s\u0000-\u001f\u007f]/.test(value)) {
     throw new Error(`Invalid SSH ${field}: whitespace and control characters are not allowed`);
   }

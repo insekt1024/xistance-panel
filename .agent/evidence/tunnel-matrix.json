@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T03:55:03.061Z",
+  "generatedAt": "2026-12-06T01:34:55.949Z",
   "contract": "all-method shared regression matrix",
   "disclaimer": "realBinary is false for every method. These results prove local command/config generation and engine lifecycle with an injected process handle. No tunnel binary was executed, no traffic crossed a tunnel, and no remote node was contacted. Release acceptance requires a separate real-binary/VPS pass per method.",
   "methods": [
@@ -230,6 +230,72 @@
         "restarting a metadata-only method does not throw",
         "restarting a metadata-only method does not throw",
         "a metadata-only method keeps zero processes"
+      ],
+      "releaseComplete": false
+    },
+    {
+      "method": "RATHOLE",
+      "suite": "scripts/test-rathole.ts",
+      "metadataOnly": false,
+      "lifecycleExercised": true,
+      "realBinary": false,
+      "evidenceKind": "local_command+injected_process",
+      "checksRun": 21,
+      "checksPassed": 21,
+      "dimensions": {
+        "config": "yes",
+        "lifecycle": "yes",
+        "failure": "referenced",
+        "cleanup": "yes",
+        "resource": "yes",
+        "realBinary": false
+      },
+      "notes": [
+        "a deployed tunnel reports a known status"
+      ],
+      "releaseComplete": false
+    },
+    {
+      "method": "HYSTERIA2",
+      "suite": "scripts/test-hysteria2.ts",
+      "metadataOnly": false,
+      "lifecycleExercised": true,
+      "realBinary": false,
+      "evidenceKind": "local_command+injected_process",
+      "checksRun": 21,
+      "checksPassed": 21,
+      "dimensions": {
+        "config": "yes",
+        "lifecycle": "yes",
+        "failure": "referenced",
+        "cleanup": "yes",
+        "resource": "yes",
+        "realBinary": false
+      },
+      "notes": [
+        "a deployed tunnel reports a known status"
+      ],
+      "releaseComplete": false
+    },
+    {
+      "method": "TUIC",
+      "suite": "scripts/test-tuic.ts",
+      "metadataOnly": false,
+      "lifecycleExercised": true,
+      "realBinary": false,
+      "evidenceKind": "local_command+injected_process",
+      "checksRun": 21,
+      "checksPassed": 21,
+      "dimensions": {
+        "config": "yes",
+        "lifecycle": "yes",
+        "failure": "referenced",
+        "cleanup": "yes",
+        "resource": "yes",
+        "realBinary": false
+      },
+      "notes": [
+        "a deployed tunnel reports a known status"
       ],
       "releaseComplete": false
     }

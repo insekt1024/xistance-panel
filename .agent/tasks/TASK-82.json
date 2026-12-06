@@ -1,0 +1,11 @@
+{
+  "id": "TASK-82",
+  "title": "Add HYSTERIA2 row to scripts/test-method-matrix.ts (expected suite, realBinary per research)",
+  "category": "testing",
+  "description": "Add HYSTERIA2 row to scripts/test-method-matrix.ts (expected suite, realBinary per research)",
+  "acceptanceCriteria": [
+    "Add HYSTERIA2 row to scripts/test-method-matrix.ts (expected suite, realBinary per research)",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

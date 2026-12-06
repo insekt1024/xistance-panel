@@ -119,6 +119,25 @@ export const ENGINE_BINARIES: Record<string, EngineBinary> = {
     tool: "ssh",
     hint: 'Needs the system OpenSSH client on the Iran node (install.sh installs openssh-client; autossh is used when present).',
   },
+  RATHOLE: {
+    tool: "rathole",
+    client: "rathole",
+    server: "rathole",
+    hint: "Run: xistance install --bin rathole (or scripts/install.sh). Both nodes need it.",
+  },
+  HYSTERIA2: {
+    tool: "hysteria",
+    client: "hysteria",
+    server: "hysteria",
+    hint: "Run: xistance install --bin hysteria (or scripts/install.sh). Both nodes need it.",
+  },
+  TUIC: {
+    tool: "tuic",
+    client: "tuic-client",
+    server: "tuic-server",
+    hint:
+      "Run: xistance install --bin tuic (or scripts/install.sh). Foreign runs tuic-server, Iran runs tuic-client.",
+  },
   XRAY: {
     tool: "xray",
     client: "xray",

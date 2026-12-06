@@ -1,0 +1,36 @@
+# Hysteria2 — server (Foreign node, public listener)
+#
+# Run with:  hysteria server -c hysteria2-server.yaml
+# This file mirrors what the panel generates for a Foreign node.
+#
+# The file holds the auth password and (when obfs is on) the obfs password, so
+# the panel writes it 0600 and never passes either value on the command line.
+# Both passwords below are placeholders: the panel generates them at deploy
+# time and never logs them.
+#
+# TLS cert and key are read from these paths by the hysteria process itself;
+# the panel does not fetch or copy them.
+
+listen: 0.0.0.0:443
+
+tls:
+  cert: /etc/xistance/hysteria/fullchain.pem
+  key: /etc/xistance/hysteria/privkey.pem
+
+auth:
+  type: password
+  password: "REPLACE_WITH_PANEL_GENERATED_AUTH"
+
+# Salamander obfuscation: the client MUST carry the same password or the
+# QUIC handshake never completes. Uncomment and fill both sides together.
+# obfs:
+#   type: salamander
+#   salamander:
+#     password: "REPLACE_WITH_PANEL_GENERATED_OBFS"
+
+bandwidth:
+  up: 100 mbps
+  down: 50 mbps
+
+ignoreClientBandwidth: false
+speedTest: false

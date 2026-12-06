@@ -497,7 +497,8 @@
     "title": "Add README command and version consistency check",
     "category": "documentation",
     "specFilePath": ".agent/tasks/TASK-69.json",
-    "passes": false
+    "passes": true,
+    "evidence": "scripts/check-docs.mjs + npm run docs:check: fails on version-pin drift, runs the 4 doc suites; regenerated repo release-manifest.json for 1.4.0 (amd64 payload staged locally, sha256 87ce6421c9bb653a4b696db268b31fe5ee8d8f5b3b53de061ef512b8b77dd7f7); docs:check PASSED"
   },
   {
     "id": "TASK-70",
@@ -527,5 +528,175 @@
     "description": "Fix the release artifact so the staged standalone tree contains a complete, runnable Prisma client with the correct Linux native engine for each target architecture, instead of only a Windows engine and schema.prisma.",
     "specFilePath": ".agent/tasks/TASK-73.json",
     "passes": true
+  },
+  {
+    "id": "TASK-74",
+    "title": "Add HYSTERIA2 to packages/types/src/index.ts: TunnelMethod enum, Hysteria2ConfigSchema (server tls/obfs/auth/bandwidth/masquerade, client server/auth/obfs/outbound), control-char rejection on all free-text fields",
+    "category": "functional",
+    "description": "Add HYSTERIA2 to packages/types/src/index.ts: TunnelMethod enum, Hysteria2ConfigSchema (server tls/obfs/auth/bandwidth/masquerade, client server/auth/obfs/outbound), control-char rejection on all free-text fields",
+    "specFilePath": ".agent/tasks/TASK-74.json",
+    "passes": true,
+    "evidence": "HYSTERIA2 added to TunnelMethod enum + TunnelMethodSchema; Hysteria2ConfigSchema (server tls/auth/obfs/bandwidth/masquerade, client endpoint+forward). New scripts/test-hysteria2.ts: 18 passed 0 failed. Non-vacuity proven: mutated hysteriaPassword min(8)->min(2) -> FAIL 'auth password below 8 chars is rejected' -> restored -> 18/18."
+  },
+  {
+    "id": "TASK-75",
+    "title": "Create packages/tunnel-core/src/config/hysteria2.ts: pure server+client YAML builders, 0600 file contract, argv is binary + -c <path> only (no secret in argv)",
+    "category": "functional",
+    "description": "Create packages/tunnel-core/src/config/hysteria2.ts: pure server+client YAML builders, 0600 file contract, argv is binary + -c <path> only (no secret in argv)",
+    "specFilePath": ".agent/tasks/TASK-75.json",
+    "passes": true,
+    "evidence": "packages/tunnel-core/src/config/hysteria2.ts: pure buildHysteria2ServerConfig/ClientConfig YAML builders; JSON-quoted scalars + control-char refusal (no key injection), client copies auth/obfs from server half, optional obfs/bandwidth/masquerade omitted when unset. scripts/test-hysteria2.ts grew schema->builders: 38 passed 0 failed. Non-vacuity proven: mutated yamlValue JSON.stringify()->raw -> js-yaml load fails (quote injection) -> restored -> 38/38."
+  },
+  {
+    "id": "TASK-76",
+    "title": "Wire HYSTERIA2 into packages/tunnel-core/src/engine.ts: planHysteria2, dispatch, exports; binary preflight via binary.ts",
+    "category": "functional",
+    "description": "Wire HYSTERIA2 into packages/tunnel-core/src/engine.ts: planHysteria2, dispatch, exports; binary preflight via binary.ts",
+    "specFilePath": ".agent/tasks/TASK-76.json",
+    "passes": true,
+    "evidence": "engine HYSTERIA2 wired (imports, requiredBinaries, dispatch, planHysteria2); typecheck rc=0 after types rebuild"
+  },
+  {
+    "id": "TASK-77",
+    "title": "Web: Hysteria2 extractPort + secret redaction fields in apps/web/src/lib/tunnels.ts (auth/obfs/tls key field names by name at any depth)",
+    "category": "functional",
+    "description": "Web: Hysteria2 extractPort + secret redaction fields in apps/web/src/lib/tunnels.ts (auth/obfs/tls key field names by name at any depth)",
+    "specFilePath": ".agent/tasks/TASK-77.json",
+    "passes": true,
+    "evidence": "extractPort HYSTERIA2 case + redaction via existing 'password' secret field (auth+obfs), proven by test-secret-redaction 65/65 HYSTERIA2 case"
+  },
+  {
+    "id": "TASK-78",
+    "title": "Wizard: HYSTERIA2 create/edit form in apps/web/app/[locale]/(app)/tunnels/new/tunnel-wizard.tsx with validation and operator-actionable error mapping",
+    "category": "ui-ux",
+    "description": "Wizard: HYSTERIA2 create/edit form in apps/web/app/[locale]/(app)/tunnels/new/tunnel-wizard.tsx with validation and operator-actionable error mapping",
+    "specFilePath": ".agent/tasks/TASK-78.json",
+    "passes": true,
+    "evidence": "wizard HYSTERIA2 form/state/buildConfig/validate matching Hysteria2ConfigSchema; typecheck rc=0, lint 0"
+  },
+  {
+    "id": "TASK-79",
+    "title": "i18n: add HYSTERIA2 strings to packages/i18n/messages/en.json AND fa.json in the same edit",
+    "category": "functional",
+    "description": "i18n: add HYSTERIA2 strings to packages/i18n/messages/en.json AND fa.json in the same edit",
+    "specFilePath": ".agent/tasks/TASK-79.json",
+    "passes": true,
+    "evidence": "HYSTERIA2 + HYSTERIA2_DESC + 14 wizard/error keys added to en.json AND fa.json in same edits"
+  },
+  {
+    "id": "TASK-80",
+    "title": "Create scripts/test-hysteria2.ts: YAML exactness, control-char rejection, unsafe-key rejection, secrets-never-in-argv plan, redaction of nested YAML arrays",
+    "category": "testing",
+    "description": "Create scripts/test-hysteria2.ts: YAML exactness, control-char rejection, unsafe-key rejection, secrets-never-in-argv plan, redaction of nested YAML arrays",
+    "specFilePath": ".agent/tasks/TASK-80.json",
+    "passes": true,
+    "evidence": "scripts/test-hysteria2.ts 38/38; mutation-proofed (yamlValue JSON.stringify removed -> quote injection)"
+  },
+  {
+    "id": "TASK-81",
+    "title": "Register test-hysteria2.ts in scripts/run-all-tests.ts",
+    "category": "testing",
+    "description": "Register test-hysteria2.ts in scripts/run-all-tests.ts",
+    "specFilePath": ".agent/tasks/TASK-81.json",
+    "passes": true,
+    "evidence": "TS(\"test-hysteria2.ts\") registered in scripts/run-all-tests.ts after test-rathole.ts"
+  },
+  {
+    "id": "TASK-82",
+    "title": "Add HYSTERIA2 row to scripts/test-method-matrix.ts (expected suite, realBinary per research)",
+    "category": "testing",
+    "description": "Add HYSTERIA2 row to scripts/test-method-matrix.ts (expected suite, realBinary per research)",
+    "specFilePath": ".agent/tasks/TASK-82.json",
+    "passes": true,
+    "evidence": "HYSTERIA2 row added to test-method-matrix.ts; matrix run 66/66"
+  },
+  {
+    "id": "TASK-83",
+    "title": "Add HYSTERIA2 nested secret case to scripts/test-secret-redaction.ts (auth/obfs/tls key, nested arrays)",
+    "category": "security",
+    "description": "Add HYSTERIA2 nested secret case to scripts/test-secret-redaction.ts (auth/obfs/tls key, nested arrays)",
+    "specFilePath": ".agent/tasks/TASK-83.json",
+    "passes": true,
+    "evidence": "nested HYSTERIA2 case added to scripts/test-secret-redaction.ts; 65/65"
+  },
+  {
+    "id": "TASK-84",
+    "title": "Record confirmed Hysteria2 release facts (tag, asset names, upstream-published SHA-256 for amd64/arm64) with source URLs into the PRD; never invent a hash",
+    "category": "research",
+    "description": "Record confirmed Hysteria2 release facts (tag, asset names, upstream-published SHA-256 for amd64/arm64) with source URLs into the PRD; never invent a hash",
+    "specFilePath": ".agent/tasks/TASK-84.json",
+    "passes": true,
+    "evidence": "PRD-1.5 section 10 records upstream HyNetworks/hysteria app/v2.14.0, asset names, and upstream-published sha256 digests with source URLs (api.github.com releases/latest)"
+  },
+  {
+    "id": "TASK-85",
+    "title": "Pin hysteria2 binary in scripts/install.sh: BIN_SHA256 hysteria2_amd64/arm64, fetch+verify case, bilingual operator messages; keep XT_ALLOW_UNVERIFIED_BIN refusal",
+    "category": "security",
+    "description": "Pin hysteria2 binary in scripts/install.sh: BIN_SHA256 hysteria2_amd64/arm64, fetch+verify case, bilingual operator messages; keep XT_ALLOW_UNVERIFIED_BIN refusal",
+    "specFilePath": ".agent/tasks/TASK-85.json",
+    "passes": true,
+    "evidence": "install.sh: hysteria raw-binary install path (arch-named asset, sha256 pinned, rename to $BIN_DIR/hysteria), BIN_SHA256 hysteria_amd64/arm64, HYSTERIA2_VERSION override documented; bash -n OK"
+  },
+  {
+    "id": "TASK-86",
+    "title": "Update README.md and README_FA.md method tables with HYSTERIA2 (method count 11 -> 12) + tunnels/examples sample + AGENTS.md counts",
+    "category": "functional",
+    "description": "Update README.md and README_FA.md method tables with HYSTERIA2 (method count 11 -> 12) + tunnels/examples sample + AGENTS.md counts",
+    "specFilePath": ".agent/tasks/TASK-86.json",
+    "passes": true,
+    "evidence": "HYSTERIA2 rows added to README.md + README_FA.md tables, tunnels/examples/hysteria2-{server,client}.yaml samples; child AGENTS.md carries no method list, so no count to fix"
+  },
+  {
+    "id": "TASK-87",
+    "title": "Docker-unavailable target suites SKIP with printed reason instead of FAIL (closes 1.4 T11)",
+    "category": "testing",
+    "description": "Docker-unavailable target suites SKIP with printed reason instead of FAIL (closes 1.4 T11)",
+    "specFilePath": ".agent/tasks/TASK-87.json",
+    "passes": true,
+    "evidence": "scripts/test-target-runs-shipped-payload.ts: docker-down -> '1 skipped' rc=0 (was 2 false FAILs); not-running target -> SKIP not FAIL; mutation proof: disabled guard -> suite still runs, report flipped (1 passed, 0 failed, 3 skipped), restored -> rc=0"
+  },
+  {
+    "id": "TASK-88",
+    "title": "Full gate run green: version:check, lint 0 problems, typecheck, run-all-tests, build (release-parity suites remain BLOCKED on user-authorized release cut, F9)",
+    "category": "functional",
+    "description": "Full gate run green: version:check, lint 0 problems, typecheck, run-all-tests, build (release-parity suites remain BLOCKED on user-authorized release cut, F9)",
+    "specFilePath": ".agent/tasks/TASK-88.json",
+    "passes": false,
+    "evidence": "2026-12-04: version:check 7/7 1.4.0; typecheck rc=0; lint 0 problems; docs:check passed (v1.4.0 pins, 4 doc suites); build rc=0 (standalone emitted, apps/web/.next/standalone/apps/web/server.js); run-all-tests rerun in background (proc_d5acbc9e9bf4, log run-all-1.4.1.log) — see evidence file."
+  },
+  {
+    "id": "TASK-89",
+    "title": "Optimization pass: land findings-driven bugfixes from the gate run, each with one mutation-proven check; no speculative refactors",
+    "category": "functional",
+    "description": "Optimization pass: land findings-driven bugfixes from the gate run, each with one mutation-proven check; no speculative refactors",
+    "specFilePath": ".agent/tasks/TASK-89.json",
+    "passes": false,
+    "evidence": "landed bugfix 1: scripts/test-rollback-drill.ts L91 unreachable-target reported FAIL -> now SKIP (same defect class as TASK-98). Branch unreachable without a real docker.exe on this host (Node spawnSync cannot execute .cmd shims); semantics reviewed, unit execution 1 skipped (docker daemon absent) 2026-12-04: i18n namespace fix landed (16 wizard.hysteria2 keys relocated from method-description namespace to wizard in en.json+fa.json; served payload proven at http://172.19.0.1:3210/en/login — catalog JSON now has wizard.hysteria2ListenPort=Listen port); JWT/env-hotfix: standalone server requires explicit env (AGENTS) — restarted sourcing apps/web/.env.local; prisma EPERM lock resolved by stopping old server child pid 23928/34200; served surface re-verified via curl+API login 200 {ok:true}."
+  },
+  {
+    "id": "TASK-90",
+    "title": "Fix mobile 375px horizontal overflow on /tunnels/new (wizard step indicator)",
+    "category": "ui-ux",
+    "passes": false,
+    "evidence": "patch tunnel-wizard.tsx:677-685 label span hidden sm:inline; typecheck 0, lint 0; rebuild+mobile re-measure blocked by pid 17036 EBUSY"
+  },
+  {
+    "id": "TASK-91",
+    "title": "Wire TUIC method (tuic-protocol/tuic 1.0.0) into Xistance-Panel",
+    "category": "functional",
+    "description": "Add TUIC as a new tunnel method following the HYSTERIA2 wiring pattern. Two binaries (tuic-server + tuic-client) per arch, TOML config, fail-closed BIN_SHA256 pins verified against PRD §15 sidecars. Gate order: version:check, lint, typecheck, test-tuic.ts, test-secret-redaction.ts, test-method-matrix.ts, TURBO_DISABLE=true npm run build. Config schema keys must be read from the pinned tag (tuic-server/tuic-client example TOML in repo) — do not guess.",
+    "passes": false,
+    "verification": [
+      "npm run version:check",
+      "npm run lint (0 problems)",
+      "npm run typecheck (rc=0)",
+      "npx tsx scripts/test-tuic.ts (new suite)",
+      "npx tsx scripts/test-secret-redaction.ts (65+)",
+      "npx tsx scripts/test-method-matrix.ts (TUIC rows)",
+      "TURBO_DISABLE=true npm run build",
+      "PRD §15 pins match install.sh BIN_SHA256 block"
+    ],
+    "blocked_on": "decision: canonical 1.0.0 vs Itsusinn fork; served rebuild blocked by pid 17036 (.next EBUSY)",
+    "source": "PRD §15"
   }
 ]

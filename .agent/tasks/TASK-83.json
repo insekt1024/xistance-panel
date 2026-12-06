@@ -1,0 +1,11 @@
+{
+  "id": "TASK-83",
+  "title": "Add HYSTERIA2 nested secret case to scripts/test-secret-redaction.ts (auth/obfs/tls key, nested arrays)",
+  "category": "security",
+  "description": "Add HYSTERIA2 nested secret case to scripts/test-secret-redaction.ts (auth/obfs/tls key, nested arrays)",
+  "acceptanceCriteria": [
+    "Add HYSTERIA2 nested secret case to scripts/test-secret-redaction.ts (auth/obfs/tls key, nested arrays)",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

@@ -41,6 +41,10 @@ tunnel for you.
 | **Backhaul** | You want the fastest reverse tunnel with extra tuning (multiplexing, congestion control). |
 | **FRP** | You need many ports/protocols or HTTP routing from one tunnel. |
 | **GOST** | You want a tiny, fast TCP/UDP relay. |
+| **Hysteria2** | A lossy, throttled or far-away link: QUIC above UDP with an optional obfuscation password, so it survives packet loss that kills TCP tunnels. |
+| **TUIC** | QUIC-based proxy on a noisy or distant link, with per-user UUID+password pairs instead of a shared secret. |
+| **ICMP** | Everything else is filtered: traffic rides inside ICMP echo packets (`pingtunnel`), including a SOCKS5 mode. The FOREIGN side needs root or `CAP_NET_RAW`; whether it escapes a given path depends on that path. |
+| **Rathole** | Low-RAM server or a small VPS that must host many services behind one tunnel (Rust, per-service tokens, Noise handshake). |
 | **SSH** | You already think in SSH (`-L` / `-R` / SOCKS). Auto-reconnects on drops. |
 | **Xray** | You have a VLESS / VMess / Trojan / Shadowsocks inbound (for example in 3X-UI) and want the panel to run it. |
 | **X-UI / 3X-UI** | Your config already lives in an X-UI / 3X-UI panel — link it and let Xistance watch it. No extra software runs. |
@@ -63,7 +67,7 @@ tunnel for you.
 
 ## The current release
 
-**v1.3.8** — <https://github.com/insekt1024/xistance-panel/releases/tag/v1.3.8>
+**v1.4.0** — <https://github.com/insekt1024/xistance-panel/releases/tag/v1.4.0>
 
 Published with 8 assets: an archive per architecture, a `.sha256`
 sidecar for each, the installer, its two helper libraries (`release-layout.sh`,
@@ -72,7 +76,7 @@ sidecar for each, the installer, its two helper libraries (`release-layout.sh`,
 Before installing, confirm you have what you expect:
 
 ```bash
-curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.3.8/release-manifest.json
+curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.4.0/release-manifest.json
 cat release-manifest.json
 ```
 
@@ -160,7 +164,7 @@ prebuilt release — no build runs on your server:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/master/scripts/bootstrap.sh \
-  -o /tmp/xp-install.sh && sudo bash /tmp/xp-install.sh --release --version v1.3.8 \
+  -o /tmp/xp-install.sh && sudo bash /tmp/xp-install.sh --release --version v1.4.0 \
   --port 8080 --admin-email you@example.com
 ```
 
@@ -171,23 +175,23 @@ always installs the same build and every install is auditable afterwards.
 The equivalent, if you would rather see each file before it runs:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.8/scripts/release-install.sh \
+curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.4.0/scripts/release-install.sh \
   -o /tmp/xistance-release-install.sh
-curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.8/scripts/lib/release-layout.sh \
+curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.4.0/scripts/lib/release-layout.sh \
   -o /tmp/release-layout.sh
-curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.8/scripts/lib/service-unit.sh \
+curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.4.0/scripts/lib/service-unit.sh \
   -o /tmp/service-unit.sh
-sudo bash /tmp/xistance-release-install.sh --version v1.3.8
+sudo bash /tmp/xistance-release-install.sh --version v1.4.0
 ```
 
 The version is **pinned on purpose** — there is no `latest` default, so the
 same command always installs the same build. The installer detects `amd64` vs
 `arm64` for you.
 
-> **Where each file comes from matters.** The URLs below fetch from the `v1.3.8`
+> **Where each file comes from matters.** The URLs below fetch from the `v1.4.0`
 > **tag**, which is immutable — the installer you get there is byte-for-byte the
-> one that shipped with the `v1.3.8` archives. The installer attached to the
-> [release](https://github.com/insekt1024/xistance-panel/releases/tag/v1.3.8) may
+> one that shipped with the `v1.4.0` archives. The installer attached to the
+> [release](https://github.com/insekt1024/xistance-panel/releases/tag/v1.4.0) may
 > carry a later fix on the same tag. Both verify against the same archive digests;
 > pick the release download if you want the newest installer, or the tag if you
 > want the exact bytes that were reviewed and published together.
@@ -195,15 +199,15 @@ same command always installs the same build. The installer detects `amd64` vs
 > To take the release asset directly (usually what you want):
 >
 > ```bash
-> curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.3.8/release-install.sh
-> sudo bash release-install.sh --version v1.3.8
+> curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.4.0/release-install.sh
+> sudo bash release-install.sh --version v1.4.0
 > ```
 
 Useful options:
 
 | Option | What it does |
 | --- | --- |
-| `--version <TAG>` | **Required.** Exact release tag, e.g. `v1.3.8`. |
+| `--version <TAG>` | **Required.** Exact release tag, e.g. `v1.4.0`. |
 | `--arch <ARCH>` | Override architecture detection (`amd64` or `arm64`). |
 | `--archive <FILE>` | Install a pre-downloaded artifact instead of fetching one. The `.sha256` sidecar must sit beside it. This is the air-gapped path. |
 | `--install-dir <DIR>` | Release root (default `/opt/xistance`). |
@@ -214,7 +218,7 @@ Useful options:
 To see exactly what it would do first:
 
 ```bash
-sudo bash /tmp/xistance-release-install.sh --version v1.3.8 --dry-run
+sudo bash /tmp/xistance-release-install.sh --version v1.4.0 --dry-run
 ```
 
 ### What the installer actually does
@@ -263,7 +267,7 @@ curl -s http://127.0.0.1:8080/api/health
 To move to a newer release, run the same installer with the **new** tag:
 
 ```bash
-sudo bash /tmp/xistance-release-install.sh --version v1.3.8
+sudo bash /tmp/xistance-release-install.sh --version v1.4.0
 ```
 
 There is no floating `latest`: you always name the exact release you want, so
@@ -336,7 +340,7 @@ sha256sum --check xistance-panel-v<version>-<arch>.tar.gz.sha256
 You can also verify an artifact before installing it, without deploying it:
 
 ```bash
-npx tsx scripts/verify-artifact.ts xistance-panel-v1.3.8-amd64.tar.gz
+npx tsx scripts/verify-artifact.ts xistance-panel-v1.4.0-amd64.tar.gz
 ```
 
 That checks the checksum, the manifest, and the archive layout, and rejects

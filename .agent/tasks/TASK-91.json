@@ -1,0 +1,19 @@
+{
+  "id": "TASK-91",
+  "title": "Wire TUIC method (tuic-protocol/tuic 1.0.0) into Xistance-Panel",
+  "category": "functional",
+  "description": "Add TUIC as new tunnel method per HYSTERIA2 pattern. Wiring checklist: PRD-1.5-hysteria2-and-optimizations.md §16 (15 sites with line anchors). Pins: PRD §15 (8 sha256, 2 binaries x 4 targets). Decision still open: canonical 1.0.0 (2023-06-08, TOML v5) vs Itsusinn v2.0.0-dev10 fork — default canonical. Config keys must be read from pinned tag example TOMLs, not guessed.",
+  "passes": false,
+  "verification": [
+    "npm run version:check",
+    "npm run lint (0 problems)",
+    "npm run typecheck (rc=0)",
+    "npx tsx scripts/test-tuic.ts (new suite)",
+    "npx tsx scripts/test-secret-redaction.ts (65+)",
+    "npx tsx scripts/test-method-matrix.ts (TUIC rows)",
+    "TURBO_DISABLE=true npm run build",
+    "PRD §15 pins match install.sh BIN_SHA256 block"
+  ],
+  "blocked_on": "PID 17036 must die for standalone rebuild (EBUSY); release-cut authorization for 1.4.0 still pending",
+  "source": "PRD §15 + §16"
+}

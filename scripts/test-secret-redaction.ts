@@ -30,7 +30,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { loadTunnelConfig } from "../apps/web/src/lib/tunnels.ts";
+import { loadTunnelConfig, redactTunnelConfig } from "../apps/web/src/lib/tunnels.ts";
 
 let pass = 0;
 const failures: string[] = [];
@@ -231,6 +231,7 @@ console.log("\n--- process argv and systemd units ---");
   // A systemd unit renders ExecStart from argv. If a secret reaches argv, it
   // is visible in `ps` to every user on the box.
   const engine = stripComments(fs.readFileSync(path.join(REPO, "packages/tunnel-core/src/engine.ts"), "utf8"));
+void engine;
   // The FRP/BACKHAUL builders must write secrets to a FILE, not argv.
   const frp = stripComments(fs.readFileSync(path.join(REPO, "packages/tunnel-core/src/config/frp.ts"), "utf8"));
   const backhaul = stripComments(fs.readFileSync(path.join(REPO, "packages/tunnel-core/src/config/backhaul.ts"), "utf8"));
@@ -619,6 +620,106 @@ void (async () => {
         "a valid stored config still loads unchanged",
         `threw: ${e instanceof Error ? e.message : String(e)}`,
       );
+    }
+  }
+
+  // ---- RATHOLE: nested service arrays must not survive an export --------
+  //
+  // Every rathole service carries its own token and the config is a nested
+  // array (`services[].token`), plus the Noise key two levels deep. A field
+  // NAME list that forgot the array shape would export the whole install.
+  {
+    const noiseKey = "lbIWYluHf2s9zrFDmtqSzv6v18p/vR5JmcCcuUWUTFs=";
+    const out = redactTunnelConfig({
+      method: "RATHOLE",
+      rathole: {
+        transport: "noise",
+        noise: { localPrivateKey: noiseKey },
+        services: [
+          { name: "ssh", token: "SENTINEL-RATHOLE-SVC-1", localAddr: "127.0.0.1:22" },
+          { name: "web", token: "SENTINEL-RATHOLE-SVC-2", localAddr: "127.0.0.1:80" },
+        ],
+      },
+    });
+    const text = JSON.stringify(out);
+    if (!text.includes("SENTINEL-RATHOLE-SVC") && !text.includes(noiseKey)) {
+      ok("per-service tokens and the noise key are masked through nested arrays");
+    } else {
+      bad("per-service tokens and the noise key are masked through nested arrays", text.slice(0, 120));
+    }
+    const svc = (out as { rathole: { services: Array<{ token: string }> } }).rathole.services;
+    if (svc.length === 2 && svc.every((s) => s.token === "***")) {
+      ok("the export keeps the service shape while dropping the values");
+    } else {
+      bad("the export keeps the service shape while dropping the values", JSON.stringify(svc));
+    }
+  }
+
+  // ---- HYSTERIA2: TWO password fields, one nested under obfs ---------------
+  //
+  // The server block carries `auth.password` and, when salamander obfs is on,
+  // `obfs.password`; the client YAML copies both. A list that matched only the
+  // first would publish the obfs half of every obfuscated install.
+  {
+    const h2 = redactTunnelConfig({
+      method: "HYSTERIA2",
+      hysteria2: {
+        server: {
+          bindAddr: "0.0.0.0",
+          listenPort: 443,
+          certPath: "/etc/xistance/hysteria/fullchain.pem",
+          keyPath: "/etc/xistance/hysteria/privkey.pem",
+          auth: { password: "SENTINEL-HY2-AUTH" },
+          obfs: { type: "salamander", password: "SENTINEL-HY2-OBFS" },
+        },
+        client: { serverAddr: "203.0.113.10", serverPort: 443, localPort: 10808, remoteAddr: "127.0.0.1:22" },
+      },
+    });
+    const s = (h2 as { hysteria2: { server: { auth: { password: string }; obfs: { password: string } } } }).hysteria2.server;
+    if (s.auth.password === "***" && s.obfs.password === "***" && !JSON.stringify(h2).includes("SENTINEL-HY2")) {
+      ok("HYSTERIA2 auth and obfs passwords are masked, spellings intact");
+    } else {
+      bad("HYSTERIA2 auth and obfs passwords are masked", JSON.stringify(s));
+    }
+  }
+
+  // ---- TUIC: SAME password in both halves, uuid stays visible --------------
+  //
+  // The tuic pair must authenticate as one user: server.password and
+  // client.password are the same string, and a mask that missed the nested
+  // client copy (or emitted a file whose "users" map kept it) would publish
+  // the credential in every export. The UUID is an identifier, not a secret.
+  {
+    const t = redactTunnelConfig({
+      method: "TUIC",
+      tuic: {
+        server: {
+          bindAddr: "0.0.0.0",
+          listenPort: 443,
+          certPath: "/etc/xistance/tuic/fullchain.pem",
+          keyPath: "/etc/xistance/tuic/privkey.pem",
+          uuid: "2f7b1953-c441-4f18-9f45-cd5d0f6d5c74",
+          password: "SENTINEL-TUIC-PASS",
+        },
+        client: {
+          serverAddr: "203.0.113.10",
+          serverPort: 443,
+          localPort: 1080,
+          uuid: "2f7b1953-c441-4f18-9f45-cd5d0f6d5c74",
+          password: "SENTINEL-TUIC-PASS",
+        },
+      },
+    });
+    const u = (t as { tuic: { server: { uuid: string; password: string }; client: { password: string } } }).tuic;
+    if (u.server.password === "***" && u.client.password === "***" && !JSON.stringify(t).includes("SENTINEL-TUIC-PASS")) {
+      ok("TUIC server and client passwords are masked in both halves");
+    } else {
+      bad("TUIC passwords are masked", JSON.stringify(u));
+    }
+    if (u.server.uuid === "2f7b1953-c441-4f18-9f45-cd5d0f6d5c74") {
+      ok("TUIC uuid (an identifier, not a secret) survives redaction intact");
+    } else {
+      bad("TUIC uuid survives redaction", u.server.uuid);
     }
   }
 

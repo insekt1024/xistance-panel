@@ -5,11 +5,14 @@ import {
   type DirectConfig,
   type FrpConfig,
   type GostConfig,
+  type Hysteria2Config,
   type IcmpConfig,
   type PortForwardRule,
+  type RatholeConfig,
   type ReverseConfig,
   type SshConfig,
   type TrafficSnapshot,
+  type TuicConfig,
   type TunnelConfig,
   type TunnelMethod,
   type XrayConfig,
@@ -18,6 +21,15 @@ import {
 } from "@xistance/types";
 import { buildBackhaulConfig } from "./config/backhaul.js";
 import { buildFrpPair } from "./config/frp.js";
+import {
+  buildRatholeServerConfig,
+  buildRatholeClientConfig,
+} from "./config/rathole.js";
+import {
+  buildHysteria2ServerConfig,
+  buildHysteria2ClientConfig,
+} from "./config/hysteria2.js";
+import { buildTuicServerConfig, buildTuicClientConfig } from "./config/tuic.js";
 import { buildGostCommand } from "./config/gost.js";
 import {
   buildIcmpClientConfig,
@@ -832,6 +844,7 @@ export class TunnelEngine {
 
   async status(id: string): Promise<Status> {
     const now = Date.now();
+void now;
     const cached = this.statusCache.get(id);
     if (cached) return cached;
     const status = await this.computeStatus(id);
@@ -1043,6 +1056,21 @@ export class TunnelEngine {
       case "XRAY":
         add(spec.clientNode ?? spec.serverNode, "xray");
         break;
+      case "RATHOLE":
+        // rathole on both nodes (same binary, different role names).
+        add(spec.serverNode, "rathole");
+        add(spec.clientNode, "rathole");
+        break;
+      case "HYSTERIA2":
+        // Same binary both sides, different subcommands + config files.
+        add(spec.serverNode, "hysteria");
+        add(spec.clientNode, "hysteria");
+        break;
+      case "TUIC":
+        // Separate binaries per role: tuic-server on Foreign, tuic-client on Iran.
+        add(spec.serverNode, "tuic-server");
+        add(spec.clientNode, "tuic-client");
+        break;
       case "XUI":
         // Metadata-only: syncs over HTTPS with X-UI/3X-UI, no binary needed.
         break;
@@ -1078,6 +1106,8 @@ export class TunnelEngine {
         return this.planBackhaul(spec, cfg.backhaul);
       case "FRP":
         return this.planFrp(spec, cfg.frp);
+      case "RATHOLE":
+        return this.planRathole(spec, cfg.rathole);
       case "GOST":
         return this.planGost(spec, cfg.gost);
       case "ICMP":
@@ -1092,6 +1122,10 @@ export class TunnelEngine {
         return this.planReverse(spec, cfg.reverse);
       case "XRAY":
         return this.planXray(spec, cfg.xray);
+      case "HYSTERIA2":
+        return this.planHysteria2(spec, cfg.hysteria2);
+      case "TUIC":
+        return this.planTuic(spec, cfg.tuic);
       case "XUI":
         return this.planXui(spec, cfg.xui);
       default: {
@@ -1153,6 +1187,124 @@ export class TunnelEngine {
         // 0600: frpc.toml embeds the auth token.
         files: [{ path: cfgPath, content: pair.client, mode: 0o600 }],
         spec: processSpec(spec, "client", [this.binPath(client, "frpc"), "-c", cfgPath], client),
+      });
+    }
+    return plan;
+  }
+
+  private planRathole(spec: TunnelDeploySpec, c: RatholeConfig): PlanEntry[] {
+    const plan: PlanEntry[] = [];
+    const server = this.ctxFor(spec.serverNode);
+    const client = this.ctxFor(spec.clientNode);
+    const serverHost = spec.serverNode?.host ?? "";
+    if (server) {
+      const cfgPath = path.join(server.cfgDir, "rathole-server.toml");
+      plan.push({
+        ctx: server,
+        // 0600: rathole-server.toml embeds every per-service token.
+        files: [{ path: cfgPath, content: buildRatholeServerConfig(c), mode: 0o600 }],
+        spec: processSpec(spec, "server", [this.binPath(server, "rathole"), cfgPath], server),
+      });
+    }
+    if (client) {
+      if (!serverHost) {
+        throw new Error(
+          "Rathole tunnels need a Foreign (server) node: the client must be told which host to reach",
+        );
+      }
+      const cfgPath = path.join(client.cfgDir, "rathole-client.toml");
+      plan.push({
+        ctx: client,
+        // 0600: rathole-client.toml embeds every per-service token.
+        files: [{ path: cfgPath, content: buildRatholeClientConfig(c, serverHost), mode: 0o600 }],
+        spec: processSpec(spec, "client", [this.binPath(client, "rathole"), cfgPath], client),
+      });
+    }
+    return plan;
+  }
+
+  private planHysteria2(spec: TunnelDeploySpec, c: Hysteria2Config): PlanEntry[] {
+    const plan: PlanEntry[] = [];
+    const server = this.ctxFor(spec.serverNode);
+    if (server) {
+      const cfgPath = path.join(server.cfgDir, "hysteria-server.yaml");
+      plan.push({
+        ctx: server,
+        // 0600: the server YAML carries the auth password (and the obfs
+        // password when salamander is on). 0644 exposes both to any local
+        // user on a shared VPS.
+        files: [{ path: cfgPath, content: buildHysteria2ServerConfig(c), mode: 0o600 }],
+        spec: processSpec(
+          spec,
+          "server",
+          [this.binPath(server, "hysteria"), "server", "-c", cfgPath],
+          server,
+        ),
+      });
+    }
+    const client = this.ctxFor(spec.clientNode);
+    if (client) {
+      // The client dials the Foreign node; without it there is no endpoint.
+      if (!spec.serverNode?.host) {
+        throw new Error(
+          "Hysteria2 tunnels need a Foreign (server) node: the client must be told which host to reach",
+        );
+      }
+      const cfgPath = path.join(client.cfgDir, "hysteria-client.yaml");
+      plan.push({
+        ctx: client,
+        // 0600: the client YAML is a verbatim copy of the server's auth and
+        // obfs passwords -- the same reasoning as rathole's client.toml.
+        files: [{ path: cfgPath, content: buildHysteria2ClientConfig(c), mode: 0o600 }],
+        spec: processSpec(
+          spec,
+          "client",
+          [this.binPath(client, "hysteria"), "client", "-c", cfgPath],
+          client,
+        ),
+      });
+    }
+    return plan;
+  }
+
+  private planTuic(spec: TunnelDeploySpec, c: TuicConfig): PlanEntry[] {
+    const plan: PlanEntry[] = [];
+    const server = this.ctxFor(spec.serverNode);
+    if (server) {
+      const cfgPath = path.join(server.cfgDir, "tuic-server.json");
+      plan.push({
+        ctx: server,
+        // 0600: the server JSON carries the users UUID -> password pair.
+        // Both tuic binaries parse strict JSON; the password must not be
+        // world-readable on a shared VPS.
+        files: [{ path: cfgPath, content: buildTuicServerConfig(c), mode: 0o600 }],
+        spec: processSpec(
+          spec,
+          "server",
+          [this.binPath(server, "tuic-server"), "-c", cfgPath],
+          server,
+        ),
+      });
+    }
+    const client = this.ctxFor(spec.clientNode);
+    if (client) {
+      if (!spec.serverNode?.host) {
+        throw new Error(
+          "TUIC tunnels need a Foreign (server) node: the client must be told which host to reach",
+        );
+      }
+      const cfgPath = path.join(client.cfgDir, "tuic-client.json");
+      plan.push({
+        ctx: client,
+        // 0600: the client JSON is a verbatim copy of the server's UUID +
+        // password pair -- same reasoning as hysteria's client yaml.
+        files: [{ path: cfgPath, content: buildTuicClientConfig(c), mode: 0o600 }],
+        spec: processSpec(
+          spec,
+          "client",
+          [this.binPath(client, "tuic-client"), "-c", cfgPath],
+          client,
+        ),
       });
     }
     return plan;

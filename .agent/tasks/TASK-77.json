@@ -1,0 +1,11 @@
+{
+  "id": "TASK-77",
+  "title": "Web: Hysteria2 extractPort + secret redaction fields in apps/web/src/lib/tunnels.ts (auth/obfs/tls key field names by name at any depth)",
+  "category": "functional",
+  "description": "Web: Hysteria2 extractPort + secret redaction fields in apps/web/src/lib/tunnels.ts (auth/obfs/tls key field names by name at any depth)",
+  "acceptanceCriteria": [
+    "Web: Hysteria2 extractPort + secret redaction fields in apps/web/src/lib/tunnels.ts (auth/obfs/tls key field names by name at any depth)",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

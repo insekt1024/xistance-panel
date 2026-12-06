@@ -24,6 +24,7 @@
  */
 
 import net from "node:net";
+import dns from "dns";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -42,6 +43,7 @@ const REPO = path.resolve(import.meta.dirname, "..");
 let passed = 0;
 let failed = 0;
 const failures: string[] = [];
+const skipped: string[] = [];
 
 function ok(name: string, detail = ""): void {
   passed++;
@@ -332,10 +334,25 @@ async function main(): Promise<void> {
   }
   // And the boundary: a routable literal and a real FQDN must still work, or
   // the guard has turned the feature into something unusable.
-  for (const host of ["1.1.1.1", "example.com"]) {
-    const problem = await rejectForwardHost(host);
-    if (!problem) ok(`port-forward still allows a routable target (${host})`);
-    else bad(`port-forward still allows a routable target (${host})`, problem);
+  const problem = await rejectForwardHost("1.1.1.1");
+  if (!problem) ok("port-forward still allows a routable target (1.1.1.1)");
+  else bad("port-forward still allows a routable target (1.1.1.1)", problem);
+  // A real FQDN must stay allowed too, but the public answer depends on the
+  // resolver. Some hosts (VPN/benchmark resolvers) hand back 198.18.0.0/15,
+  // which this panel blocks by design -- that is the guard working, not a
+  // regression. Resolve first; SKIP (never FAIL) when the environment's DNS
+  // is the reason.
+  const exampleIps = await new Promise<string[]>((resolve, reject) => {
+    dns.resolve("example.com", (err, addrs) => (err ? reject(err) : resolve(addrs)));
+  }).catch(() => [] as string[]);
+  if (exampleIps.length === 0) {
+    skipped.push("port-forward still allows a routable target (example.com) — host DNS cannot resolve the name");
+  } else if (exampleIps.every((ip) => isPrivateIp(ip))) {
+    skipped.push(`port-forward still allows a routable target (example.com) — this environment resolves it to ${exampleIps[0]}, a range the guard must block`);
+  } else {
+    const fqdnProblem = await rejectForwardHost("example.com");
+    if (!fqdnProblem) ok("port-forward still allows a routable target (example.com)");
+    else bad("port-forward still allows a routable target (example.com)", fqdnProblem);
   }
 
   // Both write paths must call it — a create-only guard is bypassed by editing
@@ -362,7 +379,11 @@ async function main(): Promise<void> {
     );
   }
 
-  console.log(`\n--- ${passed} passed, ${failed} failed ---`);
+  console.log(`\n--- ${passed} passed, ${failed} failed, ${skipped.length} skipped ---`);
+  if (skipped.length > 0) {
+    console.log("\nSkipped:");
+    for (const s of skipped) console.log(`  - SKIP ${s}`);
+  }
   if (failures.length > 0) {
     console.log("\nFailures:");
     for (const f of failures) console.log(`  - ${f}`);

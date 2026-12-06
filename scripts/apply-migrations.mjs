@@ -25,6 +25,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+void pathToFileURL;
 
 function parseArgs(argv) {
   const options = { database: process.env.DATABASE_URL ?? "", migrations: "" };
@@ -142,21 +143,38 @@ function main() {
   // function exists to prevent, reached by a different route.
   //
   // `fileURLToPath` handles the platform correctly; it is not optional here.
-  const migrationsDir = path.resolve(
-    options.migrations ||
-      path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "packages/db/prisma/migrations"),
-  );
+  //
+  // The migrations directory sits BESIDE the script in a staged payload
+  // (`<payload>/packages/db/prisma/migrations`, next to `<payload>/apply-
+  // migrations.mjs`) and one level UP in the repository (`<repo>/packages/...`
+  // next to `<repo>/scripts/apply-migrations.mjs`). Both layouts are real, so
+  // both are probed; the first one that exists wins. This used to resolve only
+  // the repository layout, so a bare run inside a staged payload found nothing,
+  // printed "no migrations found", and exited 0 -- the silent no-op TASK-85's
+  // evidence documents, re-entered through the benchmark harness.
+  const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+  const defaultCandidates = [
+    path.join(scriptDir, "packages/db/prisma/migrations"),
+    path.join(scriptDir, "..", "packages/db/prisma/migrations"),
+  ];
+  const defaultDir = defaultCandidates.find((candidate) => existsSync(candidate));
+  const migrationsDir = path.resolve(options.migrations || defaultDir || defaultCandidates[0]);
   const databasePath = resolveDatabasePath(options.database);
   const migrations = readMigrations(migrationsDir);
 
   if (migrations.length === 0) {
     // Do not report success. A caller that supplied --migrations has told us
     // where they are, so an empty directory there is an error worth stopping
-    // for; a bare invocation is a first run on a tree with nothing to apply.
-    if (options.migrations) {
+    // for; a bare invocation whose expected layout is MISSING is too -- the
+    // caller named no directory only because this script knows where its own
+    // payload keeps the migrations, and both known layouts were absent.
+    if (options.migrations || !defaultDir) {
+      const reason = options.migrations
+        ? `no migrations found in ${migrationsDir}, which was passed explicitly.`
+        : `no migrations found in ${migrationsDir}, and the payload layout is unknown ` +
+          `to this applier (neither <script>/packages/... nor <script>/../packages/... exists).`;
       process.stderr.write(
-        `no migrations found in ${migrationsDir}, which was passed explicitly. ` +
-          `Refusing to report success: the release's schema would be missing.\n`,
+        `${reason} Refusing to report success: the release's schema would be missing.\n`,
       );
       return 1;
     }

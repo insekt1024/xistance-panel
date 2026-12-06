@@ -45,6 +45,9 @@ export const TunnelMethod = {
   REVERSE: "REVERSE", // NAT-friendly reverse: Iran dials out, Foreign exposes port
   XRAY: "XRAY", // Xray-core outbound (VLESS/VMess/Trojan/Shadowsocks, WS/TCP/gRPC, TLS/Reality)
   XUI: "XUI", // managed via X-UI / 3X-UI panel API (no local binary)
+  RATHOLE: "RATHOLE", // rathole — Rust reverse proxy, per-service tokens, low RAM
+  HYSTERIA2: "HYSTERIA2", // apernet hysteria — QUIC/HTTP3 proxy, brutal congestion control
+  TUIC: "TUIC", // tuic-protocol/tuic — QUIC UDP relay (v5), separate server+client binaries
 } as const;
 export type TunnelMethod = (typeof TunnelMethod)[keyof typeof TunnelMethod];
 
@@ -59,6 +62,9 @@ export const TunnelMethodSchema = z.enum([
   TunnelMethod.REVERSE,
   TunnelMethod.XRAY,
   TunnelMethod.XUI,
+  TunnelMethod.RATHOLE,
+  TunnelMethod.HYSTERIA2,
+  TunnelMethod.TUIC,
 ]);
 
 export const NodeType = {
@@ -689,6 +695,315 @@ export const XuiConfigSchema = z.object({
 export type XuiConfig = z.infer<typeof XuiConfigSchema>;
 
 // ---------------------------------------------------------------------------
+// RATHOLE tunnel: Rust reverse proxy. One tunnel config drives BOTH processes:
+// the Foreign server (which exposes services to the internet) and the Iran
+// client (which dials the server and forwards to the local service). The
+// per-service token authenticates each service; it is written into the 0600
+// TOML file only, never into argv, a unit or a log.
+// ---------------------------------------------------------------------------
+
+// One "host:port" token for the client side, exactly like pingtunnel's
+// `listenAddr`: rathole takes `local_addr` as a single string, so splitting it
+// into two panel fields would let them disagree and silently change what the
+// tunnel forwards to.
+const ratholeLocalAddr = z
+  .string()
+  .regex(
+    /^(:|\[?[0-9A-Fa-f:.]+\]?:|[A-Za-z0-9_][A-Za-z0-9._-]*:)\d{1,5}$/,
+    "local address must be :PORT, IP:PORT or HOST:PORT",
+  );
+
+export const RatholeServiceSchema = z.object({
+  // The service name becomes a TOML key and part of the systemd unit suffix;
+  // anything else (space, slash, dash-leading) changes meaning downstream.
+  name: z.string().regex(/^[a-zA-Z0-9._-]{1,64}$/, "service name must be 1-64 characters of letters, digits, dot, dash or underscore"),
+  // Address the Foreign server listens on for this service (exposure side).
+  bindAddr: hostLikeAddress.default("0.0.0.0"),
+  bindPort: z.number().int().min(1).max(65535),
+  // What the Iran client forwards to, one token: "127.0.0.1:8000".
+  localAddr: ratholeLocalAddr,
+  // Per-service token. Printable ASCII only: it is emitted into a TOML string,
+  // so a quote or a control character changes what rathole parses.
+  token: z.string().min(1).max(256).regex(/^[\x20-\x7e]+$/, "token must be printable ASCII characters only"),
+});
+export type RatholeService = z.infer<typeof RatholeServiceSchema>;
+
+export const RatholeConfigSchema = z
+  .object({
+    // Address the Foreign control channel listens on; the client dials this.
+    serverBindAddr: hostLikeAddress.default("0.0.0.0"),
+    // Control port. Must match server.bind_addr and client.remote_addr.
+    bindPort: z.number().int().min(1).max(65535),
+    services: z.array(RatholeServiceSchema).min(1).max(32),
+    // Upstream default is TCP_NODELAY on (lower latency, slightly less
+    // bandwidth). Exposed so a bandwidth-bound operator can turn it off.
+    nodelay: z.boolean().default(true),
+    // "noise" = rathole's built-in Noise (NK) transport: the control and
+    // service streams are encrypted. "tcp" = plaintext. There is no third
+    // option: rathole's transport types are exactly tcp, tls, noise, and
+    // offering "notls" (which is not one of them) would have written a
+    // config rathole rejects outright. Default is noise, because a token
+    // alone does not encrypt the stream.
+    transport: z.enum(["noise", "tcp"]).default("noise"),
+    // Noise in the NK pattern needs exactly one key pair: the server keeps
+    // local_private_key and every client gets the matching remote_public_key
+    // (derived at deploy time, see engine planRathole). A key that is not a
+    // base64-encoded 32-byte X25519 scalar is refused here rather than being
+    // rejected by rathole after the operator has deployed to two nodes.
+    noise: z
+      .object({
+        localPrivateKey: z.string().regex(
+          /^[A-Za-z0-9+/]{43}=$/,
+          "noise.localPrivateKey must be a base64-encoded 32-byte X25519 private key (generate: rathole --genkey)",
+        ),
+      })
+      .optional(),
+  })
+  // Service names are used as TOML keys and in unit suffixes; duplicates would
+  // make one service overwrite the other on the server side.
+  .superRefine((v, ctx) => {
+    if (new Set(v.services.map((s) => s.name)).size !== v.services.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "service names must be unique", path: ["services"] });
+    }
+    // A noise config without a key, or a tcp config holding one, is a config
+    // the operator cannot reason about: the first fails at deploy time
+    // ("missing field transport.noise"), the second carries a secret that
+    // nothing on either node uses. Both are refused here.
+    if (v.transport === "noise" && !v.noise?.localPrivateKey) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'transport "noise" requires noise.localPrivateKey', path: ["noise", "localPrivateKey"] });
+    }
+    if (v.transport === "tcp" && v.noise) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'transport "tcp" is plaintext: remove noise.localPrivateKey', path: ["noise"] });
+    }
+  });
+export type RatholeConfig = z.infer<typeof RatholeConfigSchema>;
+
+// ---------------------------------------------------------------------------
+// HYSTERIA2 tunnel: apernet/hysteria, QUIC/HTTP-3 proxy with Brutal congestion
+// control. One binary runs both modes: `hysteria server -c <yaml>` on the
+// Foreign node, `hysteria client -c <yaml>` on the Iran node. The client
+// config carries the auth password and obfs password, so it is a secret
+// material: written only into the 0600 file, never into argv/units/logs.
+// Auth and obfs live in ONE place per side (server half is the single source);
+// the engine copies them into the client YAML so no hand-matched pair can
+// silently disagree.
+// ---------------------------------------------------------------------------
+
+/** Absolute path on the Foreign node: a cert pair the operator supplies. */
+const foreignPath = z
+  .string()
+  .min(1)
+  .max(255)
+  .regex(/^[A-Za-z0-9._/\\-]+$/, "path must contain only filename characters")
+  .refine((p) => !p.includes(".."), "path must not contain ..");
+
+/** Password for hysteria `auth.type: password` or the obfs type selector. */
+const hysteriaPassword = z
+  .string()
+  .min(8)
+  .max(128)
+  .regex(/^[\x20-\x7e]+$/, "password must be printable ASCII characters only");
+
+export const Hysteria2ConfigSchema = z
+  .object({
+    server: z.object({
+      // Foreign listener; upstream default is :443 (HTTP/3's port).
+      bindAddr: hostLikeAddress.default("0.0.0.0"),
+      listenPort: z.number().int().min(1).max(65535).default(443),
+      // TLS cert/key paths on the Foreign node. Hysteria supports ACME too,
+      // but a panel cannot magic domain ownership; operator-supplied paths
+      // are the one path that always works.
+      certPath: foreignPath,
+      keyPath: foreignPath,
+      auth: z.object({ password: hysteriaPassword }),
+      // Salamander obfuscation: scrambles QUIC into noise on networks that
+      // block UDP/QUIC specifically. Omitted = plain QUIC.
+      obfs: z
+        .object({
+          type: z.literal("salamander"),
+          password: hysteriaPassword,
+        })
+        .optional(),
+      // 0 = no limit (upstream treats 0 as unlimited in that direction).
+      bandwidth: z
+        .object({
+          upMbps: z.number().int().min(0).max(100000),
+          downMbps: z.number().int().min(0).max(100000),
+        })
+        .optional(),
+      // Server-side masquerade so a probe sees a real site instead of a
+      // closed UDP port. `file` serves a local file, `proxy` forwards to a URL.
+      masquerade: z
+        .union([
+          z.object({ type: z.literal("file"), file: foreignPath }),
+          z.object({
+            type: z.literal("proxy"),
+            url: z
+              .string()
+              .regex(/^https?:\/\//, "proxy url must be http(s)")
+              .max(2048),
+          }),
+        ])
+        .optional(),
+      // Ignore client bandwidth hints (server always uses its own congestion
+      // controller). Default false = let the client drive Brutal.
+      ignoreClientBandwidth: z.boolean().default(false),
+      speedTest: z.boolean().default(false),
+    }),
+    client: z.object({
+      // Foreign endpoint the Iran node dials.
+      serverAddr: hostLikeAddress,
+      serverPort: z.number().int().min(1).max(65535).default(443),
+      // SNI sent for TLS; omitted = connect-address verification.
+      sni: z.string().min(1).max(255).optional(),
+      // Self-signed/skipped verification escape hatch, default off.
+      insecure: z.boolean().default(false),
+      // Iran-side listener that forwards through the tunnel to a destination
+      // the Foreign node can reach: "listen local port -> remote host:port".
+      localPort: z.number().int().min(1).max(65535),
+      remoteAddr: ratholeLocalAddr,
+    }),
+  });
+export type Hysteria2Config = z.infer<typeof Hysteria2ConfigSchema>;
+
+// ---------------------------------------------------------------------------
+// TUIC tunnel: tuic-protocol/tuic protocol v5 (canonical 1.0.0, 2023-06-08).
+// TWO binaries: `tuic-server -c <file>` on Foreign, `tuic-client -c <file>` on
+// Iran. 1.0.0 broke v4 configs: only `-c <path>` remains (CLI config input was
+// dropped), so the 0600 JSON file is the only transport for credentials.
+// Parser is `serde_json::from_reader` with `#[serde(deny_unknown_fields)]`
+// (verified in tuic-server/src/config.rs at the tag): the config is STRICT JSON
+// — no `//` comments and no extra keys, even though the tag README shows them.
+// users is `HashMap<Uuid, String>` (UUID -> password bytes); the panel manages
+// exactly ONE pair per tunnel.
+// ---------------------------------------------------------------------------
+
+/** tuic congestion controller: cubic | new_reno | bbr (upstream v5 set). */
+export const TuicCongestionControl = {
+  CUBIC: "cubic",
+  NEW_RENO: "new_reno",
+  BBR: "bbr",
+} as const;
+export type TuicCongestionControl = (typeof TuicCongestionControl)[keyof typeof TuicCongestionControl];
+
+export const TuicUdpRelayMode = {
+  NATIVE: "native",
+  QUIC: "quic",
+} as const;
+export type TuicUdpRelayMode = (typeof TuicUdpRelayMode)[keyof typeof TuicUdpRelayMode];
+
+/** tuic-server / tuic-client log levels (v5 added "trace"). */
+export const TuicLogLevel = {
+  OFF: "off",
+  ERROR: "error",
+  WARN: "warn",
+  INFO: "info",
+  DEBUG: "debug",
+  TRACE: "trace",
+} as const;
+export type TuicLogLevel = (typeof TuicLogLevel)[keyof typeof TuicLogLevel];
+
+/** RFC 4122 UUID: the tuic users-map key identifies the client. */
+const tuicUuid = z
+  .string()
+  .regex(
+    /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/,
+    "must be an RFC 4122 UUID (the tuic users-map key)",
+  );
+
+/** tuic passwords: upstream puts them in a TOML string, printable ASCII only. */
+const tuicPassword = z
+  .string()
+  .min(8)
+  .max(128)
+  .regex(/^[\x20-\x7e]+$/, "password must be printable ASCII characters only");
+
+/** Duration strings the tuic crates parse (e.g. "3s", "10s", "500ms", "1m"). */
+const tuicDuration = z
+  .string()
+  .regex(/^\d+(ms|s|m|h)$/, "duration must look like 3s / 500ms / 1m / 1h");
+
+export const TuicConfigSchema = z
+  .object({
+    server: z.object({
+      // Foreign listener; upstream default is [::]:443 (HTTP/3's port).
+      bindAddr: hostLikeAddress.default("0.0.0.0"),
+      listenPort: z.number().int().min(1).max(65535).default(443),
+      // TLS cert/key paths on the Foreign node (operator-supplied).
+      certPath: foreignPath,
+      keyPath: foreignPath,
+      // The single user pair: UUID identifies the client, password authenticates.
+      uuid: tuicUuid,
+      password: tuicPassword,
+      // Congestion control + ALPN are shared server/client keys; the panel
+      // writes them into both halves so one negotiation can't disagree.
+      congestionControl: z.enum(Object.values(TuicCongestionControl)).default("cubic"),
+      alpn: z
+        .array(z.string().min(1).max(64))
+        .optional(),
+      // Dual-stack listener (IPv4+IPv6), upstream default true.
+      dualStack: z.boolean().default(true),
+      // Separate UDP sockets for relaying IPv6, upstream default true.
+      udpRelayIpv6: z.boolean().default(true),
+      // 0-RTT QUIC resumption: known replay-attack vector, keep off by default.
+      zeroRttHandshake: z.boolean().default(false),
+      authTimeout: tuicDuration.default("3s"),
+      taskNegotiationTimeout: tuicDuration.default("3s"),
+      maxIdleTime: tuicDuration.default("10s"),
+      // Max UDP packet size from outbound sockets, upstream default 1500.
+      maxExternalPacketSize: z.number().int().min(1200).max(65535).default(1500),
+      // QUIC flow-control windows; upstream defaults 8MiB*2 / 8MiB.
+      sendWindow: z.number().int().min(1).max(2 ** 31 - 1).default(16777216),
+      receiveWindow: z.number().int().min(1).max(2 ** 31 - 1).default(8388608),
+      logLevel: z.enum(Object.values(TuicLogLevel)).default("warn"),
+    }),
+    client: z.object({
+      // Foreign endpoint the Iran node dials (raw SOCK server entry).
+      serverAddr: hostLikeAddress,
+      serverPort: z.number().int().min(1).max(65535).default(443),
+      uuid: tuicUuid,
+      password: tuicPassword,
+      // Iran-side SOCKS5 listener for apps pointed at 127.0.0.1:<port>.
+      localPort: z.number().int().min(1).max(65535).default(1080),
+      // UDP relay: native = spoof-able fast path, quic = lossless via streams.
+      udpRelayMode: z.enum(Object.values(TuicUdpRelayMode)).default("native"),
+      // TLS verification: operator supplies cert paths on Foreign; disabling
+      // native certs makes a self-signed pair usable (hysteria's `insecure`).
+      certificates: z.array(foreignPath).optional(),
+      disableNativeCerts: z.boolean().default(false),
+      timeout: tuicDuration.default("8s"),
+      heartbeat: tuicDuration.default("3s"),
+      logLevel: z.enum(Object.values(TuicLogLevel)).default("warn"),
+    }),
+  })
+  .superRefine((v, ctx) => {
+    // The two halves must carry one user pair: a mismatch means the client can
+    // authenticate but the panel's stored server half drifted — fail at write.
+    if (v.client.uuid !== v.server.uuid) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "client.uuid must match server.uuid (single tuic user pair)",
+        path: ["client", "uuid"],
+      });
+    }
+    if (v.client.password !== v.server.password) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "client.password must match server.password (single tuic user pair)",
+        path: ["client", "password"],
+      });
+    }
+    if (v.client.serverPort !== v.server.listenPort) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "client.serverPort must match server.listenPort (client dials the server listener)",
+        path: ["client", "serverPort"],
+      });
+    }
+  });
+export type TuicConfig = z.infer<typeof TuicConfigSchema>;
+
+// ---------------------------------------------------------------------------
 // Bidirectional port forwarding rules
 // ---------------------------------------------------------------------------
 
@@ -765,6 +1080,18 @@ export const TunnelConfigSchema = z.discriminatedUnion("method", [
   z.object({
     method: z.literal(TunnelMethod.XUI),
     xui: XuiConfigSchema,
+  }),
+  z.object({
+    method: z.literal(TunnelMethod.RATHOLE),
+    rathole: RatholeConfigSchema,
+  }),
+  z.object({
+    method: z.literal(TunnelMethod.HYSTERIA2),
+    hysteria2: Hysteria2ConfigSchema,
+  }),
+  z.object({
+    method: z.literal(TunnelMethod.TUIC),
+    tuic: TuicConfigSchema,
   }),
 ]);
 export type TunnelConfig = z.infer<typeof TunnelConfigSchema>;

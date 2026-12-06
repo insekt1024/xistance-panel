@@ -36,7 +36,12 @@ export interface WizardNode {
   host: string;
 }
 
-const METHODS: TunnelMethod[] = ["BACKHAUL", "FRP", "GOST", "ICMP", "SSH", "PORT_FORWARD", "DIRECT", "REVERSE", "XRAY", "XUI"];
+const METHODS: TunnelMethod[] = ["BACKHAUL", "FRP", "GOST", "ICMP", "SSH", "PORT_FORWARD", "RATHOLE", "DIRECT", "REVERSE", "XRAY", "HYSTERIA2", "XUI", "TUIC"];
+// One :PORT, IP:PORT or HOST:PORT token, mirroring RatholeServiceSchema.
+const RATHOLE_LOCAL_ADDR = /^(:|\[?[0-9A-Fa-f:.]+\]?:|[A-Za-z0-9_][A-Za-z0-9._-]*:)\d{1,5}$/;
+// tuic users-map key is an RFC 4122 UUID; printable ASCII for its password.
+const TUIC_UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const TUIC_PASSWORD = /^[\x20-\x7e]+$/;
 
 function randomToken(): string {
   return [...crypto.getRandomValues(new Uint8Array(18))]
@@ -171,8 +176,48 @@ export function TunnelWizard({ nodes }: { nodes: WizardNode[] }) {
     inboundId: "",
     remark: "",
   });
+  // HYSTERIA2 (hysteria server/client -c yaml)
+  const [hysteria2, setHysteria2] = React.useState({
+    password: randomToken().slice(0, 24),
+    listenPort: 443,
+    certPath: "",
+    keyPath: "",
+    obfsEnabled: false,
+    obfsPassword: "",
+    clientLocalPort: 10808,
+    remoteAddr: "127.0.0.1:22",
+    insecure: false,
+    bandwidthUp: 0,
+    bandwidthDown: 0,
+  });
+  // TUIC (tuic-server / tuic-client -c <json>)
+  const [tuic, setTuic] = React.useState({
+    uuid: crypto.randomUUID(),
+    password: randomToken().slice(0, 24),
+    listenPort: 443,
+    certPath: "",
+    keyPath: "",
+    clientLocalPort: 1080,
+  });
   const [xuiCheck, setXuiCheck] = React.useState<null | { reachable: boolean; loginPath: string | null }>(null);
   const [xuiChecking, setXuiChecking] = React.useState(false);
+  // RATHOLE
+  const [rathole, setRathole] = React.useState({
+    serverBindAddr: "0.0.0.0",
+    bindPort: 2333,
+    nodelay: true,
+    transport: "tcp",
+    noiseKey: "",
+    services: [
+      {
+        name: "ssh",
+        bindAddr: "0.0.0.0",
+        bindPort: 5202,
+        localAddr: "127.0.0.1:22",
+        token: randomToken(),
+      },
+    ],
+  });
   // Port forward rules
   const [rules, setRules] = React.useState([
     {
@@ -199,6 +244,8 @@ export function TunnelWizard({ nodes }: { nodes: WizardNode[] }) {
   }
 
   function buildConfig(): TunnelConfig | null {
+    // Foreign host this tunnel dials, when one is selected.
+    const foreignHost = nodes.find((n) => n.id === serverNodeId)?.host ?? "";
     switch (method) {
       case "BACKHAUL":
         return {
@@ -322,9 +369,7 @@ export function TunnelWizard({ nodes }: { nodes: WizardNode[] }) {
             targetPort: direct.targetPort,
           },
         };
-      case "REVERSE": {
-        // Empty host = dial the selected Foreign node (resolved at deploy).
-        const foreignHost = nodes.find((n) => n.id === serverNodeId)?.host ?? "";
+      case "REVERSE":
         return {
           method: "REVERSE",
           reverse: {
@@ -345,7 +390,94 @@ export function TunnelWizard({ nodes }: { nodes: WizardNode[] }) {
             autosshPoll: 60,
           },
         };
-      }
+      case "RATHOLE":
+        return {
+          method: "RATHOLE",
+          rathole: {
+            serverBindAddr: rathole.serverBindAddr,
+            bindPort: rathole.bindPort,
+            nodelay: rathole.nodelay,
+            transport: rathole.transport as "noise" | "tcp",
+            // The schema rejects a noise transport without its key half, so
+            // the field is only attached when noise was actually chosen.
+            ...(rathole.transport === "noise" && rathole.noiseKey.trim()
+              ? { noise: { localPrivateKey: rathole.noiseKey.trim() } }
+              : {}),
+            services: rathole.services.map((s) => ({ ...s })),
+          },
+        };
+      case "HYSTERIA2":
+        return {
+          method: "HYSTERIA2",
+          hysteria2: {
+            server: {
+              bindAddr: "0.0.0.0",
+              listenPort: hysteria2.listenPort,
+              certPath: hysteria2.certPath.trim(),
+              keyPath: hysteria2.keyPath.trim(),
+              auth: { password: hysteria2.password },
+              // Only attach obfs when the user turned it on: the config
+              // builders emit the subsection only for salamander, and an empty
+              // password would fail schema validation.
+              ...(hysteria2.obfsEnabled && hysteria2.obfsPassword.trim()
+                ? { obfs: { type: "salamander", password: hysteria2.obfsPassword.trim() } }
+                : {}),
+              bandwidth: { upMbps: hysteria2.bandwidthUp, downMbps: hysteria2.bandwidthDown },
+              ignoreClientBandwidth: false,
+              speedTest: false,
+            },
+            client: {
+              // Server endpoint on the Foreign node.
+              serverAddr: foreignHost,
+              serverPort: hysteria2.listenPort,
+              localPort: hysteria2.clientLocalPort,
+              remoteAddr: hysteria2.remoteAddr.trim(),
+              insecure: hysteria2.insecure,
+              ...(hysteria2.remoteAddr.trim() === "" ? {} : {}),
+            },
+          },
+        };
+      case "TUIC":
+        return {
+          method: "TUIC",
+          tuic: {
+            server: {
+              bindAddr: "0.0.0.0",
+              listenPort: tuic.listenPort,
+              certPath: tuic.certPath.trim(),
+              keyPath: tuic.keyPath.trim(),
+              uuid: tuic.uuid.trim(),
+              password: tuic.password,
+              congestionControl: "cubic",
+              udpRelayIpv6: true,
+              // 0-RTT trades replay resistance for a faster handshake; QUIC
+              // rejects enabling it server-side by default, so keep it off
+              // until the user needs it (upstream default is also false).
+              zeroRttHandshake: false,
+              dualStack: true,
+              authTimeout: "3s",
+              taskNegotiationTimeout: "3s",
+              maxIdleTime: "10s",
+              maxExternalPacketSize: 1500,
+              sendWindow: 16777216,
+              receiveWindow: 8388608,
+              logLevel: "warn",
+            },
+            client: {
+              // Server endpoint on the Foreign node.
+              serverAddr: foreignHost,
+              serverPort: tuic.listenPort,
+              localPort: tuic.clientLocalPort,
+              uuid: tuic.uuid.trim(),
+              password: tuic.password,
+              udpRelayMode: "native",
+              disableNativeCerts: false,
+              timeout: "8s",
+              heartbeat: "3s",
+              logLevel: "warn",
+            },
+          },
+        };
       case "XRAY":
         return {
           method: "XRAY",
@@ -509,6 +641,59 @@ export function TunnelWizard({ nodes }: { nodes: WizardNode[] }) {
         if (!isPort(reverse.sshPort)) return fail(t("invalidPort", { field: t("remotePort") }));
         return true;
       }
+      case "RATHOLE": {
+        if (rathole.transport === "noise" && !rathole.noiseKey.trim()) {
+          return fail(t("ratholeNoiseKeyRequired"));
+        }
+        if (!isPort(rathole.bindPort)) return fail(t("invalidPort", { field: t("bindPort") }));
+        if (rathole.services.length === 0) {
+          toast.error(t("ratholeEmptyServices"));
+          return false;
+        }
+        const names = new Set<string>();
+        for (let i = 0; i < rathole.services.length; i++) {
+          const s = rathole.services[i];
+          if (!/^[a-zA-Z0-9._-]{1,64}$/.test(s.name.trim())) {
+            return fail(t("fieldRequired", { field: `${t("proxyName")} #${i + 1}` }));
+          }
+          if (names.has(s.name)) return fail(t("ratholeDuplicateName", { name: s.name }));
+          names.add(s.name);
+          if (!isPort(s.bindPort)) {
+            return fail(t("invalidPort", { field: `${t("ratholeServiceBind")} (#${i + 1})` }));
+          }
+          if (!RATHOLE_LOCAL_ADDR.test(s.localAddr.trim())) {
+            return fail(t("ratholeInvalidLocal", { service: s.name }));
+          }
+          if (!s.token.trim()) {
+            return fail(t("fieldRequired", { field: `${t("ratholeServiceToken")} (#${i + 1})` }));
+          }
+        }
+        return true;
+      }
+      case "HYSTERIA2": {
+        if (!isPort(hysteria2.listenPort)) return fail(t("invalidPort", { field: t("hysteria2ListenPort") }));
+        if (!isPort(hysteria2.clientLocalPort)) return fail(t("invalidPort", { field: t("hysteria2ClientLocalPort") }));
+        if (hysteria2.password.length < 8) return fail(t("hysteria2PasswordShort"));
+        if (!hysteria2.certPath.trim() || !hysteria2.keyPath.trim()) return fail(t("hysteria2CertRequired"));
+        if (hysteria2.obfsEnabled && !hysteria2.obfsPassword.trim()) {
+          return fail(t("hysteria2ObfsPasswordRequired"));
+        }
+        if (!RATHOLE_LOCAL_ADDR.test(hysteria2.remoteAddr.trim())) {
+          return fail(t("ratholeInvalidLocal", { service: t("hysteria2RemoteAddr") }));
+        }
+        return true;
+      }
+      case "TUIC": {
+        // tuic authenticates as ONE user pair: the same uuid/password must
+        // reach both halves, which the builder enforces through the schema.
+        if (!isPort(tuic.listenPort)) return fail(t("invalidPort", { field: t("tuicListenPort") }));
+        if (!isPort(tuic.clientLocalPort)) return fail(t("invalidPort", { field: t("tuicClientLocalPort") }));
+        if (!TUIC_UUID.test(tuic.uuid.trim())) return fail(t("tuicUuidInvalid"));
+        if (tuic.password.length < 8) return fail(t("tuicPasswordShort"));
+        if (!TUIC_PASSWORD.test(tuic.password)) return fail(t("tuicPasswordInvalid"));
+        if (!tuic.certPath.trim() || !tuic.keyPath.trim()) return fail(t("tuicCertRequired"));
+        return true;
+      }
       case "XRAY": {
         if (!isPort(xray.listenPort) || !isPort(xray.port)) return fail(t("invalidPort", { field: t("listenPort") }));
         if (!xray.address.trim()) return fail(t("fieldRequired", { field: t("host") }));
@@ -568,7 +753,14 @@ export function TunnelWizard({ nodes }: { nodes: WizardNode[] }) {
             >
               {i < step ? <Check className="h-3.5 w-3.5" /> : i + 1}
             </button>
-            <span className={cn("text-sm", i === step ? "font-medium" : "text-muted-foreground")}>
+            {/* Labels collapse below sm: four fixed steps don't fit a 375px
+                width and pushed the whole page into horizontal scroll. */}
+            <span
+              className={cn(
+                "hidden text-sm sm:inline",
+                i === step ? "font-medium" : "text-muted-foreground",
+              )}
+            >
               {t(key)}
             </span>
             {i < STEPS.length - 1 && <div className="h-px w-6 bg-border" />}
@@ -1496,6 +1688,256 @@ export function TunnelWizard({ nodes }: { nodes: WizardNode[] }) {
               </div>
             )}
 
+            {method === "RATHOLE" && (
+              <div className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field label={t("bindPort")}>
+                    <Input type="number" value={rathole.bindPort} onChange={(e) => setRathole({ ...rathole, bindPort: Number(e.target.value) })} />
+                  </Field>
+                  <Field label={t("transport")}>
+                    <Select value={rathole.transport} onValueChange={(v) => setRathole({ ...rathole, transport: v })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="noise">{t("ratholeNoise")}</SelectItem>
+                        <SelectItem value="tcp">{t("ratholeNoTls")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field label={t("ratholeNodelay")}>
+                    <div className="flex h-9 items-center">
+                      <Switch checked={rathole.nodelay} onCheckedChange={(c) => setRathole({ ...rathole, nodelay: c })} />
+                    </div>
+                  </Field>
+                </div>
+                {/* rathole's Noise transport needs an X25519 private key; the
+                    schema rejects a noise block without one, so the input
+                    appears exactly when it is required. */}
+                {rathole.transport === "noise" && (
+                  <Field label={t("ratholeNoiseKey")} hint={t("ratholeNoiseKeyHint")}>
+                    <Input
+                      type="password"
+                      value={rathole.noiseKey}
+                      onChange={(e) => setRathole({ ...rathole, noiseKey: e.target.value })}
+                      placeholder="BASE64..."
+                      className="font-mono"
+                      dir="ltr"
+                    />
+                  </Field>
+                )}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label>{t("ratholeServices")}</Label>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setRathole({
+                          ...rathole,
+                          services: [
+                            ...rathole.services,
+                            {
+                              name: "svc" + (rathole.services.length + 1),
+                              bindAddr: "0.0.0.0",
+                              bindPort: 0,
+                              localAddr: "127.0.0.1:",
+                              token: randomToken(),
+                            },
+                          ],
+                        })
+                      }
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      {t("ratholeAddService")}
+                    </Button>
+                  </div>
+                  {rathole.services.map((s, i) => (
+                    <div key={i} className="flex flex-wrap items-center gap-2 rounded-md border p-2">
+                      <Input
+                        className="w-28"
+                        value={s.name}
+                        onChange={(e) => {
+                          const n = [...rathole.services];
+                          n[i] = { ...s, name: e.target.value };
+                          setRathole({ ...rathole, services: n });
+                        }}
+                      />
+                      <Input
+                        type="number"
+                        className="w-24"
+                        placeholder={t("ratholeServiceBind")}
+                        value={s.bindPort || ""}
+                        onChange={(e) => {
+                          const n = [...rathole.services];
+                          n[i] = { ...s, bindPort: Number(e.target.value) };
+                          setRathole({ ...rathole, services: n });
+                        }}
+                      />
+                      <span className="text-muted-foreground">→</span>
+                      <Input
+                        className="w-40"
+                        placeholder={t("ratholeServiceLocal")}
+                        value={s.localAddr}
+                        onChange={(e) => {
+                          const n = [...rathole.services];
+                          n[i] = { ...s, localAddr: e.target.value };
+                          setRathole({ ...rathole, services: n });
+                        }}
+                        dir="ltr"
+                      />
+                      <Input
+                        className="w-48 font-mono"
+                        placeholder={t("ratholeServiceToken")}
+                        value={s.token}
+                        onChange={(e) => {
+                          const n = [...rathole.services];
+                          n[i] = { ...s, token: e.target.value };
+                          setRathole({ ...rathole, services: n });
+                        }}
+                        dir="ltr"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setRathole({ ...rathole, services: rathole.services.filter((_, j) => j !== i) })}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {method === "HYSTERIA2" && (
+              <div className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field label={t("hysteria2Password")} hint={t("hysteria2PasswordHint")}>
+                    <Input
+                      type="password"
+                      value={hysteria2.password}
+                      onChange={(e) => setHysteria2({ ...hysteria2, password: e.target.value })}
+                      className="font-mono"
+                      dir="ltr"
+                    />
+                  </Field>
+                  <Field label={t("hysteria2ListenPort")}>
+                    <Input type="number" value={hysteria2.listenPort} onChange={(e) => setHysteria2({ ...hysteria2, listenPort: Number(e.target.value) })} />
+                  </Field>
+                  <Field label={t("hysteria2Obfs")}>
+                    <div className="flex h-9 items-center">
+                      <Switch checked={hysteria2.obfsEnabled} onCheckedChange={(c) => setHysteria2({ ...hysteria2, obfsEnabled: c })} />
+                    </div>
+                  </Field>
+                  <Field label={t("hysteria2CertPath")} hint={t("hysteria2CertHint")}>
+                    <Input
+                      value={hysteria2.certPath}
+                      onChange={(e) => setHysteria2({ ...hysteria2, certPath: e.target.value })}
+                      className="font-mono"
+                      dir="ltr"
+                      placeholder="/etc/xistance/hysteria/fullchain.pem"
+                    />
+                  </Field>
+                  <Field label={t("hysteria2KeyPath")} hint={t("hysteria2CertHint")}>
+                    <Input
+                      value={hysteria2.keyPath}
+                      onChange={(e) => setHysteria2({ ...hysteria2, keyPath: e.target.value })}
+                      className="font-mono"
+                      dir="ltr"
+                      placeholder="/etc/xistance/hysteria/privkey.pem"
+                    />
+                  </Field>
+                </div>
+                {/* the obfs password is only meaningful with salamander on */}
+                {hysteria2.obfsEnabled && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label={t("hysteria2ObfsPassword")}>
+                      <Input
+                        type="password"
+                        value={hysteria2.obfsPassword}
+                        onChange={(e) => setHysteria2({ ...hysteria2, obfsPassword: e.target.value })}
+                        className="font-mono"
+                        dir="ltr"
+                      />
+                    </Field>
+                  </div>
+                )}
+                <div className="grid gap-4 sm:grid-cols-4">
+                  <Field label={t("hysteria2BandwidthUp")}>
+                    <Input type="number" value={hysteria2.bandwidthUp} onChange={(e) => setHysteria2({ ...hysteria2, bandwidthUp: Number(e.target.value) })} />
+                  </Field>
+                  <Field label={t("hysteria2BandwidthDown")}>
+                    <Input type="number" value={hysteria2.bandwidthDown} onChange={(e) => setHysteria2({ ...hysteria2, bandwidthDown: Number(e.target.value) })} />
+                  </Field>
+                  <Field label={t("hysteria2ClientLocalPort")}>
+                    <Input type="number" value={hysteria2.clientLocalPort} onChange={(e) => setHysteria2({ ...hysteria2, clientLocalPort: Number(e.target.value) })} />
+                  </Field>
+                  <Field label={t("hysteria2RemoteAddr")}>
+                    <Input
+                      value={hysteria2.remoteAddr}
+                      onChange={(e) => setHysteria2({ ...hysteria2, remoteAddr: e.target.value })}
+                      dir="ltr"
+                      placeholder="127.0.0.1:22"
+                    />
+                  </Field>
+                </div>
+                <Field label={t("hysteria2Insecure")} hint={t("hysteria2CertHint")}>
+                  <div className="flex h-9 items-center">
+                    <Switch checked={hysteria2.insecure} onCheckedChange={(c) => setHysteria2({ ...hysteria2, insecure: c })} />
+                  </div>
+                </Field>
+              </div>
+            )}
+
+            {method === "TUIC" && (
+              <div className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field label={t("tuicUuid")} hint={t("tuicUuidHint")}>
+                    <Input
+                      value={tuic.uuid}
+                      onChange={(e) => setTuic({ ...tuic, uuid: e.target.value })}
+                      className="font-mono"
+                      dir="ltr"
+                    />
+                  </Field>
+                  <Field label={t("tuicPassword")} hint={t("hysteria2PasswordHint")}>
+                    <Input
+                      type="password"
+                      value={tuic.password}
+                      onChange={(e) => setTuic({ ...tuic, password: e.target.value })}
+                      className="font-mono"
+                      dir="ltr"
+                    />
+                  </Field>
+                  <Field label={t("tuicListenPort")}>
+                    <Input type="number" value={tuic.listenPort} onChange={(e) => setTuic({ ...tuic, listenPort: Number(e.target.value) })} />
+                  </Field>
+                  <Field label={t("tuicCertPath")} hint={t("hysteria2CertHint")}>
+                    <Input
+                      value={tuic.certPath}
+                      onChange={(e) => setTuic({ ...tuic, certPath: e.target.value })}
+                      className="font-mono"
+                      dir="ltr"
+                      placeholder="/etc/xistance/tuic/fullchain.pem"
+                    />
+                  </Field>
+                  <Field label={t("tuicKeyPath")} hint={t("hysteria2CertHint")}>
+                    <Input
+                      value={tuic.keyPath}
+                      onChange={(e) => setTuic({ ...tuic, keyPath: e.target.value })}
+                      className="font-mono"
+                      dir="ltr"
+                      placeholder="/etc/xistance/tuic/privkey.pem"
+                    />
+                  </Field>
+                  <Field label={t("tuicClientLocalPort")}>
+                    <Input type="number" value={tuic.clientLocalPort} onChange={(e) => setTuic({ ...tuic, clientLocalPort: Number(e.target.value) })} />
+                  </Field>
+                </div>
+              </div>
+            )}
+
             {method === "XRAY" && (
               <div className="space-y-4">
                 <p className="text-xs text-muted-foreground">{t("xrayHint")}</p>
@@ -1697,6 +2139,14 @@ function maskSecrets(config: TunnelConfig | null): unknown {
     if (copy.ssh.key) copy.ssh.key = masked;
     if (copy.ssh.password) copy.ssh.password = masked;
   }
+  if (copy.rathole) {
+    const noise = copy.rathole.noise as Record<string, unknown> | undefined;
+    if (noise?.localPrivateKey) noise.localPrivateKey = masked;
+    const services = copy.rathole.services as Array<Record<string, unknown>> | undefined;
+    if (Array.isArray(services)) {
+      for (const s of services) if (s.token) s.token = masked;
+    }
+  }
   if (copy.xray) copy.xray.uuid = masked;
   if (copy.xui) {
     if (copy.xui.password) copy.xui.password = masked;
@@ -1706,6 +2156,27 @@ function maskSecrets(config: TunnelConfig | null): unknown {
     const r = copy.reverse as Record<string, unknown>;
     if (r.key) r.key = masked;
     if (r.password) r.password = masked;
+  }
+  if (copy.hysteria2) {
+    const server = copy.hysteria2.server as Record<string, unknown> | undefined;
+    const auth = server?.auth as Record<string, unknown> | undefined;
+    if (auth?.password) auth.password = masked;
+    const obfs = server?.obfs as Record<string, unknown> | undefined;
+    if (obfs?.password) obfs.password = masked;
+    const cert = server as Record<string, unknown> | undefined;
+    if (cert?.keyPath) cert.keyPath = "••• ";
+  }
+  if (copy.tuic) {
+    const server = copy.tuic.server as Record<string, unknown> | undefined;
+    if (server?.private_key) server.private_key = masked;
+    const users = server?.users as Record<string, unknown> | undefined;
+    if (users) {
+      for (const k of Object.keys(users)) users[k] = masked;
+    }
+    const client = copy.tuic.client as Record<string, unknown> | undefined;
+    if (client?.password) client.password = masked;
+    const local = client?.local as Record<string, unknown> | undefined;
+    if (local?.password) local.password = masked;
   }
   return copy;
 }

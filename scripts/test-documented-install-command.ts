@@ -28,6 +28,7 @@ const REPO = path.resolve(import.meta.dirname, "..");
 // pointed at the test rather than at the docs.
 const TAG = `v${(JSON.parse(fs.readFileSync(path.join(REPO, "package.json"), "utf8")) as { version: string }).version}`;
 const RAW = `https://raw.githubusercontent.com/insekt1024/xistance-panel/${TAG}`;
+void RAW;
 
 let pass = 0;
 let fail = 0;

@@ -32,9 +32,6 @@ function makeCache(files: Record<string, string[]>): string {
   return root;
 }
 
-const LINUX_FULL = "chrome-linux/chrome";
-const LINUX_SHELL = "chrome-linux/headless_shell";
-
 // Each case lists the layouts to create. The resolver is layout-agnostic by
 // design, so assertions check that it returned A real file from the RIGHT
 // directory, not that it returned one specific OS-specific path.

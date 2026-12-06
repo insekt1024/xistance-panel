@@ -1,47 +1,32 @@
 {
   "verdict": "FAIL",
-  "passed": 79,
-  "total": 83,
-  "seconds": 813.9,
-  "recordedAt": "2026-11-29T03:58:42.776Z",
-  "head": "5dfb2d07ce875b1e9c7f3d4678592701de3fe952",
+  "passed": 83,
+  "total": 85,
+  "seconds": 595.8,
+  "recordedAt": "2026-12-04T03:37:07.050Z",
+  "head": "9d5869b33cddebb8d9d6d6c9158f223b4cb0390e",
   "failures": [
-    "test-real-archive-verify.ts (exit 1)",
-    "test-embedded-manifest-provenance.ts (exit 1)",
-    "test-target-runs-shipped-payload.ts (exit 1)",
-    "test-rollback-drill.ts (exit 1)"
+    "test-release-manifest-freshness.ts (exit 1)",
+    "test-release-version-commit-parity.ts (exit 1)"
   ],
   "failureDetail": [
     {
-      "suite": "test-real-archive-verify.ts",
+      "suite": "test-release-manifest-freshness.ts",
       "exit": 1,
       "lines": [
-        "  FAIL arm64: a staged archive, sidecar and manifest exist"
+        "  FAIL the manifest digest matches a payload tree on disk",
+        "  FAIL "
       ]
     },
     {
-      "suite": "test-embedded-manifest-provenance.ts",
+      "suite": "test-release-version-commit-parity.ts",
       "exit": 1,
       "lines": [
-        "  FAIL arm64: archive and embedded manifest are present"
-      ]
-    },
-    {
-      "suite": "test-target-runs-shipped-payload.ts",
-      "exit": 1,
-      "lines": [
-        "  FAIL xtinst: every installed file matches the shipped tree",
-        "  FAIL xtinst: the embedded manifest digest is the shipped digest",
-        "  FAIL xt24: every installed file matches the shipped tree",
-        "  FAIL xt24: the embedded manifest digest is the shipped digest"
-      ]
-    },
-    {
-      "suite": "test-rollback-drill.ts",
-      "exit": 1,
-      "lines": [
-        "  FAIL xtinst: the release that ships is present on the target",
-        "  FAIL xt24: the release that ships is present on the target"
+        "  FAIL staged archive xistance-panel-v1.3.8-amd64.tar.gz is named for the worktree version 1.4.0",
+        "  FAIL staged archive xistance-panel-v1.3.8-arm64.tar.gz is named for the worktree version 1.4.0",
+        "  FAIL the COMMITTED version matches the worktree version the artifacts were built from",
+        "  FAIL every version file is at the same version in HEAD and the worktree",
+        "  FAIL every built release artifact came from the current build"
       ]
     }
   ],
@@ -78,7 +63,7 @@
     },
     {
       "label": "test-release-manifest-freshness.ts",
-      "code": 0
+      "code": 1
     },
     {
       "label": "test-release-assets.ts",
@@ -110,7 +95,7 @@
     },
     {
       "label": "test-release-version-commit-parity.ts",
-      "code": 0
+      "code": 1
     },
     {
       "label": "test-release-installer-assets.ts",
@@ -142,7 +127,7 @@
     },
     {
       "label": "test-real-archive-verify.ts",
-      "code": 1
+      "code": 0
     },
     {
       "label": "test-partial-extraction-safety.ts",
@@ -150,15 +135,15 @@
     },
     {
       "label": "test-embedded-manifest-provenance.ts",
-      "code": 1
+      "code": 0
     },
     {
       "label": "test-target-runs-shipped-payload.ts",
-      "code": 1
+      "code": 0
     },
     {
       "label": "test-rollback-drill.ts",
-      "code": 1
+      "code": 0
     },
     {
       "label": "test-rewrite-build-paths.ts",
@@ -302,6 +287,14 @@
     },
     {
       "label": "test-xui.ts",
+      "code": 0
+    },
+    {
+      "label": "test-rathole.ts",
+      "code": 0
+    },
+    {
+      "label": "test-hysteria2.ts",
       "code": 0
     },
     {

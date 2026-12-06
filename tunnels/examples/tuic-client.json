@@ -1,0 +1,21 @@
+{
+  "relay": {
+    "server": "203.0.113.10:443",
+    "uuid": "2f7b1953-c441-4f18-9f45-cd5d0f6d5c74",
+    "password": "panel-tuic-pass-123456",
+    "udp_relay_mode": "native",
+    "congestion_control": "cubic",
+    "zero_rtt_handshake": false,
+    "timeout": "8s",
+    "heartbeat": "3s",
+    "gc_interval": "3s",
+    "gc_lifetime": "15s",
+    "send_window": 16777216,
+    "receive_window": 8388608,
+    "disable_native_certs": false
+  },
+  "local": {
+    "server": "127.0.0.1:1080"
+  },
+  "log_level": "warn"
+}

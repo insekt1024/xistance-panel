@@ -1,0 +1,11 @@
+{
+  "id": "TASK-79",
+  "title": "i18n: add HYSTERIA2 strings to packages/i18n/messages/en.json AND fa.json in the same edit",
+  "category": "functional",
+  "description": "i18n: add HYSTERIA2 strings to packages/i18n/messages/en.json AND fa.json in the same edit",
+  "acceptanceCriteria": [
+    "i18n: add HYSTERIA2 strings to packages/i18n/messages/en.json AND fa.json in the same edit",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

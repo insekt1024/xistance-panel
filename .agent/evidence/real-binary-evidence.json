@@ -173,9 +173,36 @@
   ],
   "methodsWithoutRealBinaryEvidence": [
     {
+      "method": "RATHOLE",
+      "reason": "No real-binary run recorded in this repo yet: scripts/test-rathole.ts proves the config/argv the product emits against the real Zod schema, but no rathole binary was executed on the target OS with real bytes crossing. Honest gap, not a coverage claim."
+    },
+    {
+      "method": "HYSTERIA2",
+      "reason": "New method (PRD 1.5): scripts/test-hysteria2.ts (38 checks) proves config rendering, YAML quoting, arch dispatch and argv redaction, but the hysteria 2.14.0 binary has not been executed on a target OS with real bytes crossing. Honest gap, not a coverage claim."
+    },
+    {
       "method": "XUI",
       "reason": "Metadata-only by design: X-UI records the status of a third-party 3x-ui panel and runs no tunnel binary on our nodes, so there is no binary to execute. Status is established by a real panel verification instead. Not a coverage gap: PRD.md:112 specifies XUI's requirements as private-network exception, credential-free sync payload, API failure behavior and bounded retries -- none of which is a tunnel binary. Those four are asserted in scripts/test-xui.ts (61 passed, 0 failed). This field records which methods run an Xistance engine, which is a different question from which methods meet their PRD requirements."
+    },
+    {
+      "method": "TUIC",
+      "reason": "tuic-server/tuic-client 1.0.0 publish Linux-only raw binaries (x86_64/aarch64); no Windows release exists and this host is Windows. Binary fetch already proven on the server side (installer live-probed the amd64 tuic-server + tuic-client assets, sha256 matched the fail-closed pins) but no tunnel was driven end-to-end. Recorded as an honest gap, not waived."
     }
   ],
-  "note": "Real-binary coverage is 8/9. Only XUI is listed without real-binary evidence, and it is metadata-only by design rather than blocked by the environment. Validated by scripts/test-real-binary-evidence.ts, which requires the two lists to be an exact partition of the nine methods and requires an explicit reason for every unproved entry."
+  "note": "Real-binary coverage is 9/13 methods. Four are recorded without real-binary evidence: XUI (metadata-only by design), RATHOLE (config asserted, binary never executed on a target OS), HYSTERIA2 (config asserted, binary never executed on a target OS), and TUIC (binary fetch proven via fail-closed installer pins, no end-to-end tunnel driven; no Windows release exists). Validated by scripts/test-real-binary-evidence.ts, which requires the two lists to be an exact partition of all methods and requires an explicit reason for every unproved entry.",
+  "notes": {
+    "tuic": {
+      "pins": {
+        "tuic_server_amd64": "7cd85d8857cef7990ce067d8b48595e6532f0440522529d796d3a8b2f29e7b9f",
+        "tuic_server_arm64": "0403ba2a5f3e463f000b5db897baad9f5d077ef304e0f8d537334b6e4c324f4a",
+        "tuic_client_amd64": "8224772f1f363ee94870ca7b341845096dc1a0c99916fe9319e330c2d32ed0e7",
+        "tuic_client_arm64": "acc1490cc27e6cb770595a5ec344d09c8e0e72ee3ffdeb8546bf066533656020"
+      },
+      "upstream_tags": {
+        "server": "tuic-server-1.0.0",
+        "client": "tuic-client-1.0.0"
+      },
+      "config_format": "strict JSON (serde_json::from_reader, deny_unknown_fields) - verified in src/config.rs at both tags"
+    }
+  }
 }

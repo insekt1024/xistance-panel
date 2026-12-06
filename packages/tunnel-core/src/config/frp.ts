@@ -14,7 +14,7 @@ import type { FrpClientConfig, FrpServerConfig, FrpProxy } from "@xistance/types
  * is the same injection primitive in the same class of file.
  */
 function tomlQuote(s: string): string {
-  // eslint-disable-next-line no-control-regex
+   
   if (/[\u0000-\u001f\u007f]/.test(s)) {
     throw new Error(
       "FRP config value contains a control character, which cannot be represented in TOML",

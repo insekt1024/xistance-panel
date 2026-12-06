@@ -213,6 +213,10 @@ const CONFIG_SECRET_FIELDS = new Set([
   "apikey",
   "apitoken",
   "privatekey",
+  // Rathole's Noise NK key: the field is `noise.localPrivateKey`, and the
+  // "privatekey" entry above does not match it because matching is exact on
+  // the lowercased key name, not a suffix.
+  "localprivatekey",
   "psk",
   "authkey",
 ]);
@@ -280,6 +284,16 @@ export function extractPort(config: TunnelConfig): number | null {
       return config.reverse.listenPort;
     case "XRAY":
       return config.xray.listenPort;
+    case "RATHOLE":
+      return config.rathole.bindPort;
+    case "HYSTERIA2":
+      // Foreign-side listener, matching RATHOLE: the port that collides with
+      // another service is the one bound on the server node.
+      return config.hysteria2.server.listenPort;
+    case "TUIC":
+      // Foreign-side QUIC listener; the SOCKS5 port on the client side is
+      // loopback-only and cannot collide with a public service.
+      return config.tuic.server.listenPort;
     case "XUI":
       return config.xui.listenPort ?? null;
   }

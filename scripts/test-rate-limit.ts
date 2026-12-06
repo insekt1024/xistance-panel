@@ -328,6 +328,7 @@ console.log("\n--- live 429 from a newly limited route ---");
 await (async () => {
   const { spawn, spawnSync } = await import("node:child_process");
   const { createServer } = await import("node:net");
+void createServer;
   const os2 = await import("node:os");
   const { randomBytes } = await import("node:crypto");
   const webDir = path.join(REPO, "apps/web");

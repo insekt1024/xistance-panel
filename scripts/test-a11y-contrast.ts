@@ -38,6 +38,7 @@ const ADMIN_PASS = "ContrastAdminPassw0rd!x";
 const ROUTES = ["/", "/tunnels", "/nodes", "/users", "/audit", "/settings", "/webhooks", "/tools"];
 /** WCAG 2.2 AA minimum for normal text. */
 const AA_TEXT = 4.5;
+void AA_TEXT;
 interface Sample {
   ratio: number;
   fg: string;

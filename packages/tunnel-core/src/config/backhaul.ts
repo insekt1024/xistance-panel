@@ -20,7 +20,7 @@ import type { BackhaulConfig } from "@xistance/types";
  * and silently rewriting one would be worse than refusing it.
  */
 function tomlQuote(s: string): string {
-  // eslint-disable-next-line no-control-regex
+   
   if (/[\u0000-\u001f\u007f]/.test(s)) {
     throw new Error(
       "Backhaul config value contains a control character, which cannot be represented in TOML",

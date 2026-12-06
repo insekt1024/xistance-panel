@@ -46,6 +46,9 @@ const SUITE_FOR: Record<string, string> = {
   REVERSE: "scripts/test-reverse.ts",
   XRAY: "scripts/test-xray.ts",
   XUI: "scripts/test-xui.ts",
+  RATHOLE: "scripts/test-rathole.ts",
+  HYSTERIA2: "scripts/test-hysteria2.ts",
+  TUIC: "scripts/test-tuic.ts",
 };
 
 const CONFIGS: Record<string, { config: unknown; metadataOnly?: boolean }> = {
@@ -147,6 +150,66 @@ const CONFIGS: Record<string, { config: unknown; metadataOnly?: boolean }> = {
       },
     },
   },
+  RATHOLE: {
+    config: {
+      method: TunnelMethod.RATHOLE,
+      rathole: {
+        serverBindAddr: "0.0.0.0",
+        bindPort: 2333,
+        transport: "noise",
+        noise: { localPrivateKey: "lbIWYluHf2s9zrFDmtqSzv6v18p/vR5JmcCcuUWUTFs=" },
+        services: [
+          { name: "ssh", bindAddr: "0.0.0.0", bindPort: 2222, localAddr: "127.0.0.1:22", token: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4" },
+        ],
+      },
+    },
+  },
+  HYSTERIA2: {
+    config: {
+      method: TunnelMethod.HYSTERIA2,
+      hysteria2: {
+        server: {
+          bindAddr: "0.0.0.0",
+          listenPort: 443,
+          certPath: "/etc/xistance/hysteria/fullchain.pem",
+          keyPath: "/etc/xistance/hysteria/privkey.pem",
+          auth: { password: "panel-hy2-pass-123456" },
+          obfs: { type: "salamander", password: "panel-hy2-obfs-123456" },
+          bandwidth: { upMbps: 100, downMbps: 50 },
+          ignoreClientBandwidth: false,
+          speedTest: false,
+        },
+        client: {
+          serverAddr: "203.0.113.10",
+          serverPort: 443,
+          localPort: 10808,
+          remoteAddr: "127.0.0.1:22",
+        },
+      },
+    },
+  },
+  TUIC: {
+    config: {
+      method: TunnelMethod.TUIC,
+      tuic: {
+        server: {
+          bindAddr: "0.0.0.0",
+          listenPort: 443,
+          certPath: "/etc/xistance/tuic/fullchain.pem",
+          keyPath: "/etc/xistance/tuic/privkey.pem",
+          uuid: "2f7b1953-c441-4f18-9f45-cd5d0f6d5c74",
+          password: "panel-tuic-pass-123456",
+        },
+        client: {
+          serverAddr: "203.0.113.10",
+          serverPort: 443,
+          localPort: 1080,
+          uuid: "2f7b1953-c441-4f18-9f45-cd5d0f6d5c74",
+          password: "panel-tuic-pass-123456",
+        },
+      },
+    },
+  },
   XUI: {
     metadataOnly: true,
     config: {
@@ -157,7 +220,8 @@ const CONFIGS: Record<string, { config: unknown; metadataOnly?: boolean }> = {
 };
 
 const ALL_METHODS = [
-  "BACKHAUL", "FRP", "GOST", "ICMP", "SSH", "PORT_FORWARD", "DIRECT", "REVERSE", "XRAY", "XUI",
+  "BACKHAUL", "FRP", "GOST", "ICMP", "SSH", "PORT_FORWARD", "DIRECT", "REVERSE", "XRAY", "XUI", "RATHOLE",
+  "HYSTERIA2", "TUIC",
 ];
 
 /**
@@ -378,6 +442,7 @@ async function main() {
         const note = m.metadataOnly
           ? NOTE[m.method] ?? "metadata-only: no process, no partial deploy; status from a real panel check"
           : single ? "single-process: no partial deploy to leak" : (NOTE[m.method] ?? "");
+        void note;
         // Two distinct claims, and conflating them would be its own falsehood:
         // this harness's injected-process result, and real-binary traffic proved
         // elsewhere on the target OS.

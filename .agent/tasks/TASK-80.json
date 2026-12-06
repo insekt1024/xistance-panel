@@ -1,0 +1,11 @@
+{
+  "id": "TASK-80",
+  "title": "Create scripts/test-hysteria2.ts: YAML exactness, control-char rejection, unsafe-key rejection, secrets-never-in-argv plan, redaction of nested YAML arrays",
+  "category": "testing",
+  "description": "Create scripts/test-hysteria2.ts: YAML exactness, control-char rejection, unsafe-key rejection, secrets-never-in-argv plan, redaction of nested YAML arrays",
+  "acceptanceCriteria": [
+    "Create scripts/test-hysteria2.ts: YAML exactness, control-char rejection, unsafe-key rejection, secrets-never-in-argv plan, redaction of nested YAML arrays",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

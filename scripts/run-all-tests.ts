@@ -269,6 +269,9 @@ const SUITES: Suite[] = [
   TS("test-reverse.ts"),
   TS("test-xray.ts"),
   TS("test-xui.ts"),
+  TS("test-rathole.ts"),
+  TS("test-hysteria2.ts"),
+  TS("test-tuic.ts"),
 
   // --- process lifecycle and resilience ----------------------------------
   TS("test-tunnel-lifecycle.ts"),
@@ -309,6 +312,7 @@ const SUITES: Suite[] = [
 //    run by anyone, and that is exactly how the SSH fix shipped.
 
 const gateRunner = readFileSync(path.join(scriptsDir, "run-browser-gate.ts"), "utf8");
+void gateRunner;
 const browserOwned = new Set(
   [...readFileSync(path.join(scriptsDir, "run-browser-gate.ts"), "utf8").matchAll(/test-[a-z0-9-]+\.ts/g)].map(
     (m) => m[0],

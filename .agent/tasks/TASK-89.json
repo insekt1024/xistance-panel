@@ -1,0 +1,11 @@
+{
+  "id": "TASK-89",
+  "title": "Optimization pass: land findings-driven bugfixes from the gate run, each with one mutation-proven check; no speculative refactors",
+  "category": "functional",
+  "description": "Optimization pass: land findings-driven bugfixes from the gate run, each with one mutation-proven check; no speculative refactors",
+  "acceptanceCriteria": [
+    "Optimization pass: land findings-driven bugfixes from the gate run, each with one mutation-proven check; no speculative refactors",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

@@ -234,6 +234,60 @@ try {
   }
 
   // -------------------------------------------------------------------------
+  // A staged payload keeps the migrations BESIDE the script, not one level up.
+  // A bare run there must find them too -- the benchmark harness invokes the
+  // staged applier without --migrations, and a silent "nothing to apply" is the
+  // "no such table: User" failure one step later.
+  // -------------------------------------------------------------------------
+  {
+    const payload = path.join(workRoot, "payload");
+    mkdirSync(payload, { recursive: true });
+    const stagedScript = path.join(payload, "apply-migrations.mjs");
+    writeFileSync(stagedScript, readFileSync(script, "utf8"), "utf8");
+    const stagedMigrations = path.join(payload, "packages", "db", "prisma", "migrations");
+    mkdirSync(path.join(stagedMigrations, "20260823214332_init"), { recursive: true });
+    writeFileSync(
+      path.join(stagedMigrations, "20260823214332_init", "migration.sql"),
+      readFileSync(path.join(realMigrations, "20260823214332_init", "migration.sql"), "utf8"),
+      "utf8",
+    );
+    const stagedDb = path.join(payload, "data", "staged.db");
+    const stagedRun = execFileSync(
+      process.execPath,
+      [stagedScript, "--database", `file:${stagedDb}`],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+    assert.match(stagedRun, /applied \d/, `staged bare run must apply; got: ${stagedRun}`);
+    const stagedTables = tableNames(stagedDb);
+    assert.ok(
+      stagedTables.includes("User"),
+      `staged bare run must create the schema; tables: ${stagedTables.join(", ")}`,
+    );
+  }
+
+  // A payload with neither known layout must FAIL, not exit 0.
+  {
+    const orphan = path.join(workRoot, "orphan");
+    mkdirSync(orphan, { recursive: true });
+    writeFileSync(path.join(orphan, "apply-migrations.mjs"), readFileSync(script, "utf8"), "utf8");
+    let status = 0;
+    let stderr = "";
+    try {
+      execFileSync(
+        process.execPath,
+        [path.join(orphan, "apply-migrations.mjs"), "--database", `file:${path.join(orphan, "x.db")}`],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+      );
+    } catch (error) {
+      const failure = error as { status?: number; stderr?: string };
+      status = failure.status ?? -1;
+      stderr = failure.stderr ?? "";
+    }
+    assert.equal(status, 1, "an unknown payload layout must exit non-zero");
+    assert.match(stderr, /layout is unknown/, `must explain the missing layout; got: ${stderr}`);
+  }
+
+  // -------------------------------------------------------------------------
   // The applier is usable without the Prisma CLI: nothing here shells out to
   // npx, prisma, or a build step. Comments are stripped first, because the file
   // *documents* that it does none of these and that prose must not read as a

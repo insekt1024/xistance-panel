@@ -1,0 +1,11 @@
+{
+  "id": "TASK-81",
+  "title": "Register test-hysteria2.ts in scripts/run-all-tests.ts",
+  "category": "testing",
+  "description": "Register test-hysteria2.ts in scripts/run-all-tests.ts",
+  "acceptanceCriteria": [
+    "Register test-hysteria2.ts in scripts/run-all-tests.ts",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

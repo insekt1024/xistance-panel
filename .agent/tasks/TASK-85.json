@@ -1,0 +1,11 @@
+{
+  "id": "TASK-85",
+  "title": "Pin hysteria2 binary in scripts/install.sh: BIN_SHA256 hysteria2_amd64/arm64, fetch+verify case, bilingual operator messages; keep XT_ALLOW_UNVERIFIED_BIN refusal",
+  "category": "security",
+  "description": "Pin hysteria2 binary in scripts/install.sh: BIN_SHA256 hysteria2_amd64/arm64, fetch+verify case, bilingual operator messages; keep XT_ALLOW_UNVERIFIED_BIN refusal",
+  "acceptanceCriteria": [
+    "Pin hysteria2 binary in scripts/install.sh: BIN_SHA256 hysteria2_amd64/arm64, fetch+verify case, bilingual operator messages; keep XT_ALLOW_UNVERIFIED_BIN refusal",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

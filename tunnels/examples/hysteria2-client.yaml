@@ -1,0 +1,24 @@
+# Hysteria2 — client (Iran node, dials out to the Foreign server)
+#
+# Run with:  hysteria client -c hysteria2-client.yaml
+# This file mirrors what the panel generates for an Iran node.
+#
+# The auth (and salamander obfs) password are copied verbatim from the server
+# config so no hand-matched pair can disagree. The file is written 0600 for
+# the same reason as the server one: it carries both passwords.
+
+server: 203.0.113.10:443
+
+auth:
+  type: password
+  password: "REPLACE_WITH_PANEL_GENERATED_AUTH"
+
+# obfs:
+#   type: salamander
+#   salamander:
+#     password: "REPLACE_WITH_PANEL_GENERATED_OBFS"
+
+forward:
+  type: local
+  listen: 127.0.0.1:10808
+  remote: 127.0.0.1:22

@@ -26,7 +26,7 @@
 # Environment overrides (all optional, CLI flags win):
 #   XT_ADMIN_EMAIL, XT_ADMIN_PASSWORD, XT_PORT, XT_DATA_DIR, XT_BIN_DIR,
 #   XT_MIRROR (github-mirror base for binary downloads),
-#   BACKHAUL_VERSION, FRP_VERSION, GOST_VERSION, XRAY_VERSION, XT_LANG (en|fa)
+#   BACKHAUL_VERSION, FRP_VERSION, GOST_VERSION, XRAY_VERSION, HYSTERIA2_VERSION, XT_LANG (en|fa)
 #
 set -uo pipefail
 
@@ -70,6 +70,9 @@ BACKHAUL_VERSION="${BACKHAUL_VERSION:-}"
 FRP_VERSION="${FRP_VERSION:-}"
 GOST_VERSION="${GOST_VERSION:-}"
 XRAY_VERSION="${XRAY_VERSION:-}"
+HYSTERIA2_VERSION="${HYSTERIA2_VERSION:-}"
+TUIC_SERVER_VERSION="${TUIC_SERVER_VERSION:-tuic-server-1.0.0}"
+TUIC_CLIENT_VERSION="${TUIC_CLIENT_VERSION:-tuic-client-1.0.0}"
 MIRROR="${XT_MIRROR:-https://github.com}"
 
 # Expected SHA-256 per binary, keyed "<name>_<arch>". Empty means "no expected
@@ -104,6 +107,14 @@ declare -A BIN_SHA256=(
   [xray_arm64]="4d30283ae614e3057f730f67cd088a42be6fdf91f8639d82cb69e48cde80413c"
   [pingtunnel_amd64]="2a4902f62ffc2eae7fefde97a6edbc3db9f2d63a53cd17501c2dc4277b05a897"
   [pingtunnel_arm64]="e4b4ee5e208eac377a2308883ac75a592b02cc56c45de11d331c85ee25e4e8b7"
+  [rathole_amd64]="3e7d0d0f365120cd3cd351d147d1a12ee960c8068b464d4dd533a3821873b80e"
+  [rathole_arm64]="fa4a6fc63d86f8f1faa7c103a845e4715ce79a048455c0eec897b27237576564"
+  [hysteria_amd64]="fc25edff9948708cb00a4ff01f3bccde677660aca050133bb1ad46c6860362d2"
+  [hysteria_arm64]="e7c52241299fe85aba11e9d36e85d8d88ddbb5799ac0e33d272219d20e313bab"
+  [tuic_server_amd64]="7cd85d8857cef7990ce067d8b48595e6532f0440522529d796d3a8b2f29e7b9f"
+  [tuic_server_arm64]="0403ba2a5f3e463f000b5db897baad9f5d077ef304e0f8d537334b6e4c324f4a"
+  [tuic_client_amd64]="8224772f1f363ee94870ca7b341845096dc1a0c99916fe9319e330c2d32ed0e7"
+  [tuic_client_arm64]="acc1490cc27e6cb770595a5ec344d09c8e0e72ee3ffdeb8546bf066533656020"
 )
 
 STEPS=(preflight deps node swap binaries env build deploy db systemd firewall verify)
@@ -579,7 +590,7 @@ fetch_and_extract() { # url asset-name dst-dir bin-names... -- expected-sha256
 
 install_binaries() {
   mkdir -p "$BIN_DIR"
-  local bh_ver fp_ver gost_ver xray_ver x_asset pt_ver fails=0
+  local bh_ver fp_ver gost_ver xray_ver x_asset pt_ver ral_ver hy2_ver fails=0
 
   # A version and its pinned digest MUST come as a pair. If the version floats
   # (resolved from the latest release at run time) while the digest stays pinned
@@ -666,6 +677,119 @@ install_binaries() {
     warn "pingtunnel not installed; ICMP tunnels will be unavailable on this node." \
          "دانلود pingtunnel ناموفق بود؛ تونل ICMP روی این گره کار نخواهد کرد."; fails=1
   fi
+
+  # rathole (rathole-org/rathole, Apache-2.0) is the low-RAM multi-service
+  # reverse tunnel (per-service tokens, one TOML per role). Upstream ships a
+  # per-arch ZIP whose only entry is the `rathole` binary: the x86_64 build is
+  # glibc (v0.5.0 dropped the x64 musl build) while arm64 stays musl. Both
+  # digests were pinned from the real v0.5.0 assets by downloading them from
+  # the rathole-org/rathole release page and recomputing sha256, the same way
+  # the xray pins were confirmed.
+  case "${BIN_SHA256[rathole_${GO_ARCH}]:-}" in
+    "") ral_ver="${RATHOLE_VERSION:-$(latest_release rathole-org/rathole)}"
+        [[ "$ral_ver" == "unknown" ]] && ral_ver="v0.5.0";;
+    *)  ral_ver="${RATHOLE_VERSION:-v0.5.0}"
+        [[ "$ral_ver" != "v0.5.0" ]] && \
+          warn "RATHOLE_VERSION=$ral_ver does not match the pinned digest (from v0.5.0); it will be refused." \
+               "نسخه rathole با چک‌سام پین‌شده مطابقت ندارد و رد خواهد شد.";;
+  esac
+  info "Installing rathole $ral_ver…" "در حال نصب rathole…"
+  local ral_asset="rathole-x86_64-unknown-linux-gnu.zip"
+  [[ "$GO_ARCH" == "arm64" ]] && ral_asset="rathole-aarch64-unknown-linux-musl.zip"
+  if fetch_and_extract \
+      "$MIRROR/rathole-org/rathole/releases/download/$ral_ver/$ral_asset" \
+      "$ral_asset" "$BIN_DIR" rathole -- "${BIN_SHA256[rathole_${GO_ARCH}]:-}"; then
+    ok "rathole installed." "rathole نصب شد."
+  else
+    warn "rathole not installed; check RATHOLE_VERSION=<tag> or a pinned checksum." "دانلود rathole ناموفق بود."; fails=1
+  fi
+
+  # hysteria (HyNetworks/hysteria, MIT) powers HYSTERIA2 tunnels: QUIC-based
+  # with optional salamander obfs, one `hysteria server|client -c <path>` per
+  # role. Upstream ships per-arch raw binaries (no archive): hysteria-linux-amd64
+  # / hysteria-linux-arm64. Both digests were pinned from the real app/v2.14.0
+  # release assets by downloading them from the HyNetworks/hysteria release page
+  # and recomputing sha256, the same way the rathole pins were confirmed.
+  case "${BIN_SHA256[hysteria_${GO_ARCH}]:-}" in
+    "") hy2_ver="${HYSTERIA2_VERSION:-$(latest_release HyNetworks/hysteria)}"
+        [[ "$hy2_ver" == "unknown" ]] && hy2_ver="app/v2.14.0";;
+    *)  hy2_ver="${HYSTERIA2_VERSION:-app/v2.14.0}"
+        [[ "$hy2_ver" != "app/v2.14.0" ]] && \
+          warn "HYSTERIA2_VERSION=$hy2_ver does not match the pinned digest (from app/v2.14.0); it will be refused." \
+               "نسخه hysteria با چک‌سام پین‌شده مطابقت ندارد و رد خواهد شد.";;
+  esac
+  info "Installing hysteria $hy2_ver…" "در حال نصب hysteria…"
+  # hysteria ships a raw, uncompressed binary whose asset name carries the arch
+  # (hysteria-linux-amd64), so find -name hysteria never matches: fetch it,
+  # then rename. The mirrored asset name is the check key.
+  if curl -fL --retry 3 --connect-timeout 15 \
+      -o "$BIN_DIR/hysteria-linux-${GO_ARCH}" \
+      "$MIRROR/HyNetworks/hysteria/releases/download/$hy2_ver/hysteria-linux-${GO_ARCH}"; then
+    local hy2_want="${BIN_SHA256[hysteria_${GO_ARCH}]:-}"
+    if [[ -z "$hy2_want" ]]; then
+      warn "No pinned checksum for hysteria — refusing to install it unverified." \
+           "برای hysteria چک‌سام ثبت نشده؛ نصب بدون تأیید انجام نشد."
+      fails=1
+    else
+      local hy2_got; hy2_got="$(sha256sum "$BIN_DIR/hysteria-linux-${GO_ARCH}" | cut -d" " -f1)"
+      if [[ "$hy2_got" != "$hy2_want" ]]; then
+        warn "Checksum mismatch for hysteria-linux-${GO_ARCH}" \
+             "احماز کلید نامعتبر برای hysteria: expected $hy2_want, got $hy2_got"
+        fails=1
+      else
+        ok "Checksum verified for hysteria" "احماز کلید hysteria تأیید شد."
+        mv "$BIN_DIR/hysteria-linux-${GO_ARCH}" "$BIN_DIR/hysteria" \
+          && chmod +x "$BIN_DIR/hysteria" \
+          && ok "hysteria installed." "hysteria نصب شد." \
+          || { warn "hysteria not installed; ${BIN_DIR} is not writable." "نصب hysteria ناموفق بود."; fails=1; }
+      fi
+    fi
+  else
+    warn "hysteria not installed; check HYSTERIA2_VERSION=<tag> or a pinned checksum." "دانلود hysteria ناموفق بود."; fails=1
+  fi
+
+  # tuic (tuic-protocol/tuic, MIT/Apache-2.0) powers TUIC tunnels: QUIC v5 UDP
+  # relay, `tuic-server -c <file>` on Foreign and `tuic-client -c <file>` on Iran.
+  # Two separate release tags (tuic-server-1.0.0 / tuic-client-1.0.0), each
+  # shipping raw uncompressed per-arch binaries (no archive), pinned the same
+  # way as hysteria: downloaded from the release page sidecars (<asset>.sha256sum)
+  # and recomputed.
+  info "Installing tuic $TUIC_SERVER_VERSION + $TUIC_CLIENT_VERSION…" "درال نصب tuic…"
+  for role in server client; do
+    local tuic_ver="TUIC_$(echo "$role" | tr 'a-z' 'A-Z')_VERSION"
+    tuic_ver="${!tuic_ver}"
+    [[ "$tuic_ver" != "tuic-$role-1.0.0" ]] && \
+      warn "TUIC_${role^^}_VERSION=$tuic_ver has no pin; a digests mismatch will refuse it." \
+           "$(printf 'نسخه انتخابی tuic-%s چک‌سام ندارد و رد خواهد شد.' "$role")"
+    local tuic_triple="x86_64-unknown-linux-gnu"
+    [[ "$GO_ARCH" == "arm64" ]] && tuic_triple="aarch64-unknown-linux-gnu"
+    local tuic_asset="$tuic_ver-$tuic_triple"
+    if curl -fL --retry 3 --connect-timeout 15 \
+        -o "$BIN_DIR/$tuic_asset" \
+        "$MIRROR/tuic-protocol/tuic/releases/download/$tuic_ver/$tuic_asset"; then
+      local tuic_want="${BIN_SHA256[tuic_${role}_${GO_ARCH}]:-}"
+      if [[ -z "$tuic_want" ]]; then
+        warn "No pinned checksum for tuic-$role — refusing to install it unverified." \
+             "برای tuic-$role چک‌سام ثبت نشده؛ نصب بدون تأیید انجام نشد."
+        fails=1
+      else
+        local tuic_got; tuic_got="$(sha256sum "$BIN_DIR/$tuic_asset" | cut -d" " -f1)"
+        if [[ "$tuic_got" != "$tuic_want" ]]; then
+          warn "Checksum mismatch for $tuic_asset" \
+               "احماز کلید نامعتبر برای tuic-$role: expected $tuic_want, got $tuic_got"
+          fails=1
+        else
+          ok "Checksum verified for tuic-$role" "احماز کلید tuic-$role تأیید شد."
+          mv "$BIN_DIR/$tuic_asset" "$BIN_DIR/tuic-$role" \
+            && chmod +x "$BIN_DIR/tuic-$role" \
+            && ok "tuic-$role installed." "tuic-$role نصب شد." \
+            || { warn "tuic-$role not installed; ${BIN_DIR} is not writable." "نصب tuic-$role ناموفق بود."; fails=1; }
+        fi
+      fi
+    else
+      warn "tuic-$role not installed; check TUIC_${role^^}_VERSION=<tag> or a pinned checksum." "دانلود tuic-$role ناموفق بود."; fails=1
+    fi
+  done
 
   # xray-core (XTLS/Xray-core) powers XRAY tunnels and reads 3X-UI inbound
   # credentials. Asset names differ per arch: Xray-linux-64.zip (amd64),

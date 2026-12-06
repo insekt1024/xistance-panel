@@ -1,0 +1,30 @@
+# Rathole — server (Foreign node, public listener)
+#
+# Run with:  rathole rathole-foreign.toml
+# This file mirrors what the panel generates for a Foreign node.
+# The panel also requires sha256 verification of the binary before use.
+#
+# The noise private key below is generated once by the operator with
+# `rathole --genkey` and stored by the panel encrypted; it never reaches
+# process argv. The matching public half is derived for the Iran node.
+
+[server]
+bind_addr = "0.0.0.0:2333"
+nodelay = true
+
+[server.transport]
+type = "noise"
+
+[server.transport.noise]
+local_private_key = "REPLACE_WITH_PANEL_GENERATED_KEY"
+
+# One entry per service: token + public bind. Tokens are panel-generated,
+# 0600 file, and never appear in argv, logs, or backups.
+
+[server.services.ssh]
+token = "REPLACE_WITH_PANEL_GENERATED_TOKEN"
+bind_addr = "0.0.0.0:2222"
+
+[server.services.web]
+token = "REPLACE_WITH_PANEL_GENERATED_TOKEN"
+bind_addr = "0.0.0.0:8080"

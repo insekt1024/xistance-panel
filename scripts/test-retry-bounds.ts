@@ -16,6 +16,7 @@
  */
 import { strict as assert } from "node:assert";
 import { spawn } from "node:child_process";
+void spawn;
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";

@@ -1,0 +1,11 @@
+{
+  "id": "TASK-86",
+  "title": "Update README.md and README_FA.md method tables with HYSTERIA2 (method count 11 -> 12) + tunnels/examples sample + AGENTS.md counts",
+  "category": "functional",
+  "description": "Update README.md and README_FA.md method tables with HYSTERIA2 (method count 11 -> 12) + tunnels/examples sample + AGENTS.md counts",
+  "acceptanceCriteria": [
+    "Update README.md and README_FA.md method tables with HYSTERIA2 (method count 11 -> 12) + tunnels/examples sample + AGENTS.md counts",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

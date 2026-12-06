@@ -1,0 +1,11 @@
+{
+  "id": "TASK-75",
+  "title": "Create packages/tunnel-core/src/config/hysteria2.ts: pure server+client YAML builders, 0600 file contract, argv is binary + -c <path> only (no secret in argv)",
+  "category": "functional",
+  "description": "Create packages/tunnel-core/src/config/hysteria2.ts: pure server+client YAML builders, 0600 file contract, argv is binary + -c <path> only (no secret in argv)",
+  "acceptanceCriteria": [
+    "Create packages/tunnel-core/src/config/hysteria2.ts: pure server+client YAML builders, 0600 file contract, argv is binary + -c <path> only (no secret in argv)",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

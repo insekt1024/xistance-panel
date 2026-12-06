@@ -50,8 +50,6 @@ type Rule = {
   status: string;
   userId: string;
 };
-type Node = { id: string; name: string; type: string };
-
 const rule = (o: Partial<Rule> & { id: string }): Rule => ({
   name: o.id,
   direction: "IRAN_TO_FOREIGN",
@@ -397,7 +395,7 @@ async function main(): Promise<void> {
     // ---------------------------------------------------------------------
     {
       const written: string[] = [];
-      const statuses = await planGroupsAndApply(
+      await planGroupsAndApply(
         deps({
           loadRules: async () => [
             rule({ id: "r1", nodeId: "n1" }),

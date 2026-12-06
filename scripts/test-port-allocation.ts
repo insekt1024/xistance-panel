@@ -42,6 +42,7 @@ const bad = (n: string, d: string): void => {
 };
 
 const settle = (ms = 50): Promise<void> => new Promise((r) => setTimeout(r, ms));
+void settle;
 
 /**
  * An occupancy probe backed by a Set, so tests can control it exactly.

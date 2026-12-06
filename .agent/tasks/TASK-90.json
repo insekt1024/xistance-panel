@@ -1,0 +1,16 @@
+{
+  "id": "TASK-90",
+  "title": "Fix mobile 375px horizontal overflow on /tunnels/new (wizard step indicator)",
+  "category": "ui-ux",
+  "passes": false,
+  "verification": [
+    "served build, emulated 375x667 on /en/tunnels/new: documentElement.scrollWidth <= clientWidth",
+    "npm run lint green",
+    "npm run typecheck green"
+  ],
+  "evidence": [
+    "tunnel-wizard.tsx: step label span now 'hidden text-sm sm:inline' (labels collapse below sm; numbered circles remain)",
+    "typecheck exit 0; lint exit 0",
+    "BLOCKED: rebuild+re-measure — pid 17036 (node on :3210) holds apps/web/.next/standalone and Prisma query-engine DLL; next build EBUSY; kill not user-approved"
+  ]
+}

@@ -13,6 +13,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+void execFileSync;
 
 let pass = 0;
 const failures: string[] = [];

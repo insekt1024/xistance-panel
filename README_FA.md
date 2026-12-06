@@ -33,6 +33,10 @@
 | **بک‌هاول (Backhaul)** | وقتی سریع‌ترین تونل معکوس را با تنظیمات پیشرفته می‌خواهید. |
 | **اف‌آر‌پی (FRP)** | وقتی چند پورت و پروتکل مختلف را با یک تونل می‌خواهید. |
 | **گاست (GOST)** | یک رله کوچک و پرسرعت TCP/UDP. |
+| **هایستریا۲ (Hysteria2)** | ارتباط پرتأخیر، پرافت یا دوردست: QUIC روی UDP با گذرواژه استتار اختیاری، به‌طوری که از افت بسته‌ای که تونل‌های TCP را می‌کشد جان سالم می‌برد. |
+| **تیوی‌آی‌سی (TUIC)** | پروکسی مبتنی بر QUIC برای ارتباط پرنویز یا دوردست، با جفت UUID و گذرواژه اختصاصی برای هر کاربر به جای یک کلید مشترک. |
+| **آی‌سی‌ام‌پی (ICMP)** | وقتی همهٔ پورت‌ها فیلتر است: ترافیک روی بسته‌های ICMP Echo می‌رود (`pingtunnel`)، با حالت SOCKS5 هم. طرف FOREIGN به root یا `CAP_NET_RAW` نیاز دارد و عبورش از هر مسیر به خود آن مسیر بستگی دارد. |
+| **رات‌هول (Rathole)** | سرور کم‌حافظه یا VPS کوچک که باید چند سرویس را پشت یک تونل بگذارد (زبان Rust، توکن اختصاصی برای هر سرویس، دست‌دادن Noise). |
 | **اس‌اس‌اچ (SSH)** | اگر با SSH راحتید. قطع شود خودش وصل می‌شود. |
 | **ایکس‌ری (Xray)** | اگر یک اینباند VLESS/VMess/Trojan/Shadowsocks دارید (مثلاً در 3X-UI) و می‌خواهید پنل آن را اجرا کند. |
 | **ایکس-یوآی (X-UI / 3X-UI)** | اگر کانفیگ شما از قبل در پنل X-UI است — فقط وصلش کنید تا ایکسیستنس مراقبش باشد. هیچ برنامه اضافه‌ای اجرا نمی‌شود. |
@@ -55,7 +59,7 @@
 
 ## نسخهٔ فعلی
 
-**v1.3.8** — <https://github.com/insekt1024/xistance-panel/releases/tag/v1.3.8>
+**v1.4.0** — <https://github.com/insekt1024/xistance-panel/releases/tag/v1.4.0>
 
 منتشرشده با ۸ فایل: یک آرشیو برای هر معماری، فایل `.sha256` برای
 هر کدام، نصب‌کننده، دو کتابخانهٔ کمکی آن (`release-layout.sh` و `service-unit.sh`)
@@ -64,7 +68,7 @@
 پیش از نصب، مطمئن شوید همان چیزی را می‌گیرید که انتظار دارید:
 
 ```bash
-curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.3.8/release-manifest.json
+curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.4.0/release-manifest.json
 cat release-manifest.json
 ```
 
@@ -150,21 +154,21 @@ TCP یا UDP، پروکسی SOCKS5 که به هر هدفی که سرور بتو�
 ### پیشنهادی — بدون بیلد، با آرتیفکت آماده
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.8/scripts/release-install.sh \
+curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.4.0/scripts/release-install.sh \
   -o /tmp/xistance-release-install.sh
-curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.8/scripts/lib/release-layout.sh \
+curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.4.0/scripts/lib/release-layout.sh \
   -o /tmp/release-layout.sh
-curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.3.8/scripts/lib/service-unit.sh \
+curl -fsSL https://raw.githubusercontent.com/insekt1024/xistance-panel/v1.4.0/scripts/lib/service-unit.sh \
   -o /tmp/service-unit.sh
-sudo bash /tmp/xistance-release-install.sh --version v1.3.8
+sudo bash /tmp/xistance-release-install.sh --version v1.4.0
 ```
 
 نسخه **عمداً پین شده** — حالت `latest` وجود ندارد، پس همین دستور همیشه
 همان نسخه را نصب می‌کند. معماری `amd64` و `arm64` خودکار تشخیص داده می‌شود.
 
-> **منبع هر فایل مهم است.** دستورهای بالا از تگ **`v1.3.8`** فایل می‌گیرند و تگ
+> **منبع هر فایل مهم است.** دستورهای بالا از تگ **`v1.4.0`** فایل می‌گیرند و تگ
 > تغییرناپذیر است — یعنی نصب‌کننده‌ای که از آنجا می‌گیرید دقیقاً همان است که همراه
-> آرشیوهای `v1.3.8` منتشر شد. نصب‌کنندهٔ پیوست‌شده به [نسخهٔ انتشار](https://github.com/insekt1024/xistance-panel/releases/tag/v1.3.8)
+> آرشیوهای `v1.4.0` منتشر شد. نصب‌کنندهٔ پیوست‌شده به [نسخهٔ انتشار](https://github.com/insekt1024/xistance-panel/releases/tag/v1.4.0)
 > ممکن است اصلاحی جدیدتر روی همان تگ داشته باشد. هر دو با یک هش آرشیو راستی‌آزمایی
 > می‌شوند؛ اگر جدیدترین نصب‌کننده را می‌خواهید دانلود از نسخهٔ انتشار، و اگر
 > دقیقاً همان بایت‌های بازبینی‌شده و منتشرشده را می‌خواهید، از تگ بگیرید.
@@ -172,15 +176,15 @@ sudo bash /tmp/xistance-release-install.sh --version v1.3.8
 > برای گرفتن مستقیم فایل نسخهٔ انتشار (که معمولاً همین را می‌خواهید):
 >
 > ```bash
-> curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.3.8/release-install.sh
-> sudo bash release-install.sh --version v1.3.8
+> curl -fsSL -O https://github.com/insekt1024/xistance-panel/releases/download/v1.4.0/release-install.sh
+> sudo bash release-install.sh --version v1.4.0
 > ```
 
 گزینه‌های پرکاربرد:
 
 | گزینه | کارش |
 | --- | --- |
-| `--version <TAG>` | **اجباری.** تگ دقیق نسخه، مثلاً `v1.3.8`. |
+| `--version <TAG>` | **اجباری.** تگ دقیق نسخه، مثلاً `v1.4.0`. |
 | `--arch <ARCH>` | تشخیص معماری را دستی تعیین کنید (`amd64` یا `arm64`). |
 | `--archive <FILE>` | نصب یک آرتیفکت از پیش دانلودشده به‌جای دانلود. فایل `.sha256` باید کنارش باشد. مناسب شبکه‌های بدون اینترنت. |
 | `--install-dir <DIR>` | ریشهٔ نسخه‌ها (پیش‌فرض `/opt/xistance`). |
@@ -191,7 +195,7 @@ sudo bash /tmp/xistance-release-install.sh --version v1.3.8
 برای دیدن طرح کار بدون اجرا:
 
 ```bash
-sudo bash /tmp/xistance-release-install.sh --version v1.3.8 --dry-run
+sudo bash /tmp/xistance-release-install.sh --version v1.4.0 --dry-run
 ```
 
 ### نصب‌کننده دقیقاً چه می‌کند
@@ -240,7 +244,7 @@ curl -s http://127.0.0.1:8080/api/health
 برای رفتن به نسخهٔ جدیدتر، همان نصب‌کننده را با **تگ جدید** اجرا کنید:
 
 ```bash
-sudo bash /tmp/xistance-release-install.sh --version v1.3.8
+sudo bash /tmp/xistance-release-install.sh --version v1.4.0
 ```
 
 هیچ `latest` شناوری وجود ندارد: همیشه دقیقاً همان نسخه‌ای را که می‌خواهید
@@ -297,7 +301,7 @@ sha256sum --check xistance-panel-v<version>-<arch>.tar.gz.sha256
 می‌توانید آرتیفکت را پیش از نصب، بدون استقرار آن، راستی‌آزمایی کنید:
 
 ```bash
-npx tsx scripts/verify-artifact.ts xistance-panel-v1.3.8-amd64.tar.gz
+npx tsx scripts/verify-artifact.ts xistance-panel-v1.4.0-amd64.tar.gz
 ```
 
 این دستور checksum، مانیفست و ساختار آرشیو را بررسی می‌کند و مسیرهای مطلق،

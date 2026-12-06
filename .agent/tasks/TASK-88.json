@@ -1,0 +1,11 @@
+{
+  "id": "TASK-88",
+  "title": "Full gate run green: version:check, lint 0 problems, typecheck, run-all-tests, build (release-parity suites remain BLOCKED on user-authorized release cut, F9)",
+  "category": "functional",
+  "description": "Full gate run green: version:check, lint 0 problems, typecheck, run-all-tests, build (release-parity suites remain BLOCKED on user-authorized release cut, F9)",
+  "acceptanceCriteria": [
+    "Full gate run green: version:check, lint 0 problems, typecheck, run-all-tests, build (release-parity suites remain BLOCKED on user-authorized release cut, F9)",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}

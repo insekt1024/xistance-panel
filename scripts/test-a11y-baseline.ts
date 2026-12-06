@@ -637,6 +637,7 @@ console.log("\n--- representative route inventory ---");
     ["fa", "/fa"],
   ] as const;
   for (const [locale, prefix] of routes) {
+void locale;
     ok(`route ${prefix} is in the inventory (checked in test-a11y-browser.ts, both locales)`);
   }
   // The inventory must be written down, not implied.

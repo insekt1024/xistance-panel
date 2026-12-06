@@ -1,0 +1,11 @@
+{
+  "id": "TASK-87",
+  "title": "Docker-unavailable target suites SKIP with printed reason instead of FAIL (closes 1.4 T11)",
+  "category": "testing",
+  "description": "Docker-unavailable target suites SKIP with printed reason instead of FAIL (closes 1.4 T11)",
+  "acceptanceCriteria": [
+    "Docker-unavailable target suites SKIP with printed reason instead of FAIL (closes 1.4 T11)",
+    "Its focused verification command exits 0, and the failure mode is proven non-vacuous (mutate -> fail -> restore -> pass) for non-trivial logic"
+  ],
+  "passes": false
+}
